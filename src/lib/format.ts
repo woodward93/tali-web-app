@@ -33,3 +33,10 @@ export function formatCompact(value: number): string {
     maximumFractionDigits: 1,
   }).format(value);
 }
+
+
+// Build a safe "contains" pattern for PostgREST ilike filters: escapes the
+// LIKE wildcards (% and _) and the backslash so user input is matched literally.
+export function ilikeContains(term: string): string {
+  return `%${term.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}

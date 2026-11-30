@@ -21,7 +21,7 @@ import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { TransactionForm } from '../components/TransactionForm';
-import { formatMoney } from '../lib/format';
+import { formatMoney, ilikeContains } from '../lib/format';
 import { DataTable } from '../components/DataTable';
 import { FilterBar } from '../components/FilterBar';
 import { useFilters } from '../lib/hooks/useFilters';
@@ -166,12 +166,15 @@ export function Transactions() {
     try {
       setLoading(true);
 
+      const searchTerm = search.trim();
+
+      // Inner join while searching so only transactions whose contact matches
+      // are returned (a plain join just blanks the contact on other rows).
       let query = supabase
         .from('transactions')
-        .select(`
-          *,
-          contact:contacts(name)
-        `, { count: 'exact' })
+        .select(searchTerm ? `*, contact:contacts!inner(name)` : `*, contact:contacts(name)`, {
+          count: 'exact',
+        })
         .eq('business_id', businessProfile.id);
 
       if (filters.type) {
@@ -191,8 +194,8 @@ export function Transactions() {
         query = query.lt('date', dateBounds.to);
       }
 
-      if (search) {
-        query = query.filter('contact.name', 'ilike', `%${search}%`);
+      if (searchTerm) {
+        query = query.ilike('contact.name', ilikeContains(searchTerm));
       }
 
       if (sortBy) {

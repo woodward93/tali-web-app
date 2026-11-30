@@ -19,7 +19,7 @@ import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
-import { formatCurrency, formatMoney } from '../lib/format';
+import { formatCurrency, formatMoney, ilikeContains } from '../lib/format';
 import { generatePDF } from '../lib/pdf';
 import { DataTable } from '../components/DataTable';
 import { FilterBar } from '../components/FilterBar';
@@ -323,15 +323,19 @@ export function Documents() {
     try {
       setLoading(true);
 
+      const searchTerm = search.trim();
+
+      // When searching by contact name the joins must be inner joins, otherwise
+      // PostgREST keeps non-matching documents (with an empty contact) instead of
+      // filtering them out.
       let query = supabase
         .from('receipts_invoices')
-        .select(`
-          *,
-          transaction:transactions(
-            *,
-            contact:contacts(name, phone)
-          )
-        `, { count: 'exact' })
+        .select(
+          searchTerm
+            ? `*, transaction:transactions!inner(*, contact:contacts!inner(name, phone))`
+            : `*, transaction:transactions(*, contact:contacts(name, phone))`,
+          { count: 'exact' }
+        )
         .eq('business_id', businessProfile.id);
 
       if (filters.type) {
@@ -348,8 +352,8 @@ export function Documents() {
         query = query.lt('created_at', dateBounds.to);
       }
 
-      if (search) {
-        query = query.or(`transaction.contact.name.ilike.%${search}%`);
+      if (searchTerm) {
+        query = query.ilike('transaction.contact.name', ilikeContains(searchTerm));
       }
 
       if (sortBy) {
