@@ -176,7 +176,25 @@ export function Auth() {
 
         {isSignUp && (
           <p className="text-center text-xs leading-relaxed text-gray-500">
-            By creating an account you agree to tali&apos;s terms of service and privacy policy.
+            By creating an account you agree to tali&apos;s{' '}
+            <a
+              href="https://tali.ng/terms"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-primary-600 underline-offset-2 hover:text-primary-700 hover:underline"
+            >
+              terms of service
+            </a>{' '}
+            and{' '}
+            <a
+              href="https://tali.ng/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-primary-600 underline-offset-2 hover:text-primary-700 hover:underline"
+            >
+              privacy policy
+            </a>
+            .
           </p>
         )}
       </form>
