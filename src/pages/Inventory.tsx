@@ -1,10 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Pencil, Trash2, X } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Plus, Pencil, Trash2, Filter, Package, Tag } from '../components/ui/icons';
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  EmptyState,
+  IconButton,
+  Modal,
+  PageHeader,
+  PageLoader,
+  SearchInput,
+  Skeleton,
+} from '../components/ui';
 import { toast } from 'sonner';
 import { supabase, requireAuth } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { InventoryForm } from '../components/InventoryForm';
-import { formatCurrency } from '../lib/format';
+import { formatMoney } from '../lib/format';
 import { DataTable } from '../components/DataTable';
 import { FilterBar } from '../components/FilterBar';
 import { useFilters } from '../lib/hooks/useFilters';
@@ -67,6 +81,17 @@ export function Inventory() {
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [showForm, setShowForm] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Deep link from the dashboard: /inventory?new=1
+  useEffect(() => {
+    if (searchParams.get('new')) {
+      setShowForm(true);
+      searchParams.delete('new');
+      setSearchParams(searchParams, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
   const [businessProfile, setBusinessProfile] = useState<BusinessProfile | null>(null);
   const [categories, setCategories] = useState<{ value: string; label: string }[]>([]);
@@ -224,119 +249,86 @@ export function Inventory() {
     }
   };
 
+  const money = (v: number) => formatMoney(v, businessProfile?.preferred_currency);
+  const activeFilterCount = Object.keys(filters).length;
+  const openNew = () => {
+    setEditingItem(null);
+    setShowForm(true);
+  };
+
+  const StockBadge = ({ item }: { item: InventoryItem }) => {
+    if (item.type === 'service') return <span className="text-gray-400">—</span>;
+    const q = item.quantity ?? 0;
+    if (q === 0) return <Badge tone="danger" dot>Out of stock</Badge>;
+    if (q <= 5) return <Badge tone="warning" dot>{q} left</Badge>;
+    return <Badge tone="success" dot>{q} in stock</Badge>;
+  };
+
+  const TypeBadge = ({ type }: { type: string }) => (
+    <Badge tone={type === 'product' ? 'primary' : 'neutral'}>{type === 'product' ? 'Product' : 'Service'}</Badge>
+  );
+
   const InventoryListItem = ({ item }: { item: InventoryItem }) => (
-    <div className="bg-white rounded-lg shadow-sm p-4 space-y-2">
-      <div className="flex justify-between items-start">
-        <div>
-          <div className="font-medium">{item.name}</div>
-          {item.sku && (
-            <div className="text-sm text-gray-500">SKU: {item.sku}</div>
-          )}
-        </div>
-        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-          item.type === 'product'
-            ? 'bg-primary-100 text-primary-800'
-            : 'bg-purple-100 text-purple-800'
-        }`}>
-          {item.type}
+    <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-card">
+      <div className="flex items-start gap-3">
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${item.type === 'product' ? 'bg-primary-50 text-primary-600' : 'bg-gray-50 text-gray-500'}`}>
+          {item.type === 'product' ? <Package className="h-5 w-5" /> : <Tag className="h-5 w-5" />}
         </span>
-      </div>
-      {item.description && (
-        <div className="text-sm text-gray-600">{item.description}</div>
-      )}
-      <div className="flex justify-between items-center pt-2 border-t border-gray-100">
-        <div>
-          <div className="text-sm font-medium">
-            {formatCurrency(item.selling_price)} {businessProfile?.preferred_currency}
-          </div>
-          {item.type === 'product' && (
-            <div className={`text-sm ${
-              item.quantity === 0
-                ? 'text-red-600'
-                : item.quantity && item.quantity <= 5
-                ? 'text-yellow-600'
-                : 'text-green-600'
-            }`}>
-              {item.quantity === 0
-                ? 'Out of Stock'
-                : `${item.quantity} in stock`}
-            </div>
-          )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-gray-900">{item.name}</p>
+          <p className="truncate text-xs text-gray-500">{item.sku ? `SKU: ${item.sku}` : item.type === 'product' ? 'Product' : 'Service'}</p>
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => handleEdit(item)}
-            className="p-2 text-primary-600 hover:text-primary-900"
-          >
-            <Pencil className="h-4 w-4" />
-          </button>
-          <button
-            onClick={() => handleDelete(item.id)}
-            className="p-2 text-red-600 hover:text-red-900"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
+        <p className="tabular text-sm font-semibold text-gray-900">{money(item.selling_price)}</p>
+      </div>
+      {item.description && <p className="mt-3 line-clamp-2 text-sm text-gray-600">{item.description}</p>}
+      <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-3">
+        <StockBadge item={item} />
+        <div className="flex gap-1">
+          <IconButton icon={Pencil} label="Edit item" size="sm" tone="primary" onClick={() => handleEdit(item)} />
+          <IconButton icon={Trash2} label="Delete item" size="sm" tone="danger" onClick={() => handleDelete(item.id)} />
         </div>
       </div>
     </div>
   );
 
   if (!businessProfile) {
+    if (loading) return <PageLoader />;
     return (
-      <div className="text-center py-12">
-        <h2 className="text-base font-semibold text-primary-600">No Business Profile</h2>
-        <p className="mt-2 text-sm text-gray-500">Please set up your business profile first.</p>
-      </div>
+      <Card>
+        <EmptyState
+          title="No business profile"
+          description="Please set up your business profile first."
+          action={<ButtonLink to="/settings">Go to settings</ButtonLink>}
+        />
+      </Card>
     );
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Mobile Header */}
-      <div className="sm:hidden px-4">
-        <h1 className="text-2xl font-bold mb-4">Inventory</h1>
-        <div className="space-y-4">
-          <div className="relative">
-            <input
-              type="search"
-              placeholder="Search inventory..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-gray-50 border-0 rounded-lg py-3 pl-4 pr-4 text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-primary-500"
-            />
-          </div>
-          <button
-            onClick={() => {
-              setEditingItem(null);
-              setShowForm(true);
-            }}
-            className="w-full bg-primary-600 text-white rounded-lg py-3 font-medium hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-          >
-            + Add Item
-          </button>
-          <button
-            onClick={() => setShowFilters(true)}
-            className="w-full flex items-center justify-between px-4 py-3 bg-white rounded-lg border border-gray-200"
-          >
-            <span className="font-medium">Filters</span>
-            <span className="text-gray-400">›</span>
-          </button>
-        </div>
-      </div>
+    <div className="space-y-5 sm:space-y-6">
+      <PageHeader
+        title="Inventory"
+        description="Manage your products, services and stock levels."
+        actions={
+          <Button icon={Plus} onClick={openNew} className="hidden sm:inline-flex">
+            Add item
+          </Button>
+        }
+      />
 
-      {/* Desktop Header */}
-      <div className="hidden sm:flex items-center justify-between">
-        <h1>Inventory</h1>
-        <button
-          onClick={() => {
-            setEditingItem(null);
-            setShowForm(true);
-          }}
-          className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-500 hover:bg-primary-600"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          Add Item
-        </button>
+      {/* Mobile toolbar */}
+      <div className="space-y-3 sm:hidden">
+        <Button icon={Plus} fullWidth onClick={openNew}>Add item</Button>
+        <div className="flex gap-2">
+          <SearchInput value={search} onChange={setSearch} placeholder="Search inventory…" className="flex-1" />
+          <Button variant="secondary" icon={Filter} onClick={() => setShowFilters(true)} className="relative shrink-0 px-3" aria-label="Filters">
+            {activeFilterCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-semibold text-white">
+                {activeFilterCount}
+              </span>
+            )}
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -351,25 +343,21 @@ export function Inventory() {
       </div>
 
       {/* Mobile Inventory List */}
-      <div className="sm:hidden px-4 space-y-4">
+      <div className="space-y-3 sm:hidden">
         {loading ? (
-          <div className="space-y-4">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="bg-white rounded-lg shadow-sm p-4 animate-pulse">
-                <div className="h-6 bg-gray-200 rounded w-3/4 mb-2"></div>
-                <div className="h-4 bg-gray-200 rounded w-1/4 mb-4"></div>
-                <div className="h-4 bg-gray-200 rounded w-full"></div>
-              </div>
-            ))}
-          </div>
-        ) : items.length === 0 ? (
-          <div className="text-center py-12 bg-white rounded-lg">
-            <p className="text-gray-500">No items found</p>
-          </div>
-        ) : (
-          items.map(item => (
-            <InventoryListItem key={item.id} item={item} />
+          [...Array(3)].map((_, i) => (
+            <div key={i} className="rounded-2xl border border-gray-100 bg-white p-4 shadow-card">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="mt-2 h-3 w-1/3" />
+              <Skeleton className="mt-4 h-3 w-full" />
+            </div>
           ))
+        ) : items.length === 0 ? (
+          <Card>
+            <EmptyState icon={Package} title="No items found" description="Add your first product or service." />
+          </Card>
+        ) : (
+          items.map(item => <InventoryListItem key={item.id} item={item} />)
         )}
 
         <MobileDataControls
@@ -389,76 +377,62 @@ export function Inventory() {
             {
               key: 'name',
               title: 'Name',
-              sortable: true
+              sortable: true,
+              render: (value: string, item: InventoryItem) => (
+                <div className="flex items-center gap-3">
+                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${item.type === 'product' ? 'bg-primary-50 text-primary-600' : 'bg-gray-50 text-gray-500'}`}>
+                    {item.type === 'product' ? <Package className="h-4 w-4" /> : <Tag className="h-4 w-4" />}
+                  </span>
+                  <span className="font-medium text-gray-900">{value}</span>
+                </div>
+              )
             },
             {
               key: 'type',
               title: 'Type',
               sortable: true,
-              render: (value: string) => (
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                  value === 'product'
-                    ? 'bg-primary-100 text-primary-800'
-                    : 'bg-purple-100 text-purple-800'
-                }`}>
-                  {value}
-                </span>
-              )
+              render: (value: string) => <TypeBadge type={value} />
             },
             {
               key: 'category_id',
               title: 'Category',
               render: (value: string) => {
                 const category = categories.find(c => c.value === value);
-                return category?.label || '-';
+                return category?.label || '—';
               }
             },
             {
               key: 'sku',
               title: 'SKU',
-              render: (value: string | null) => value || '-'
+              render: (value: string | null) => value ? <span className="font-mono text-xs text-gray-600">{value}</span> : '—'
             },
             {
               key: 'quantity',
-              title: 'Quantity',
+              title: 'Stock',
               sortable: true,
-              render: (value: number | null, item: InventoryItem) => (
-                item.type === 'service' ? '-' : value
-              )
+              render: (_: number | null, item: InventoryItem) => <StockBadge item={item} />
             },
             {
               key: 'selling_price',
-              title: 'Selling Price',
+              title: 'Selling price',
               sortable: true,
-              render: (value: number) => (
-                `${formatCurrency(value)} ${businessProfile?.preferred_currency}`
-              )
+              align: 'right' as const,
+              render: (value: number) => <span className="tabular font-semibold text-gray-900">{money(value)}</span>
             },
             {
               key: 'cost_price',
-              title: 'Cost Price',
+              title: 'Cost price',
               sortable: true,
-              render: (value: number | null) => (
-                value ? `${formatCurrency(value)} ${businessProfile?.preferred_currency}` : '-'
-              )
+              align: 'right' as const,
+              render: (value: number | null) => <span className="tabular">{value ? money(value) : '—'}</span>
             },
             {
               key: 'id',
               title: 'Actions',
               render: (_: string, item: InventoryItem) => (
-                <div className="flex justify-end gap-2">
-                  <button
-                    onClick={() => handleEdit(item)}
-                    className="text-primary-600 hover:text-primary-900"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(item.id)}
-                    className="text-red-600 hover:text-red-900"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                <div className="flex justify-end gap-1">
+                  <IconButton icon={Pencil} label="Edit item" size="sm" tone="primary" onClick={() => handleEdit(item)} />
+                  <IconButton icon={Trash2} label="Delete item" size="sm" tone="danger" onClick={() => handleDelete(item.id)} />
                 </div>
               )
             }
@@ -473,77 +447,52 @@ export function Inventory() {
           onPerPageChange={setPerPage}
           onSearchChange={setSearch}
           onSort={setSort}
+          searchPlaceholder="Search name, SKU or description…"
+          loading={loading}
+          emptyTitle="No items found"
+          emptyDescription="Add a product or service, or adjust your filters."
         />
       </div>
 
-      {/* Mobile Floating Action Button */}
-      <div className="fixed bottom-6 right-6 sm:hidden">
-        <button
-          onClick={() => {
-            setEditingItem(null);
-            setShowForm(true);
-          }}
-          className="h-14 w-14 rounded-full bg-primary-600 text-white shadow-lg flex items-center justify-center hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-        >
-          <Plus className="h-6 w-6" />
-        </button>
-      </div>
-
       {/* Form Modal */}
-      {showForm && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
-            <InventoryForm
-              editItem={editingItem || undefined}
-              onClose={() => {
-                setShowForm(false);
-                setEditingItem(null);
-              }}
-              onSuccess={() => {
-                setShowForm(false);
-                setEditingItem(null);
-                loadInventoryItems();
-              }}
-            />
-          </div>
-        </div>
-      )}
+      <Modal
+        open={showForm}
+        onClose={() => {
+          setShowForm(false);
+          setEditingItem(null);
+        }}
+        size="lg"
+      >
+        <InventoryForm
+          editItem={editingItem || undefined}
+          onClose={() => {
+            setShowForm(false);
+            setEditingItem(null);
+          }}
+          onSuccess={() => {
+            setShowForm(false);
+            setEditingItem(null);
+            loadInventoryItems();
+          }}
+        />
+      </Modal>
 
-      {/* Mobile Filters Modal */}
-      {showFilters && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50 sm:hidden">
-          <div className="bg-white rounded-lg shadow-xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-4 border-b">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium">Filters</h3>
-                <button
-                  onClick={() => setShowFilters(false)}
-                  className="text-gray-400 hover:text-gray-500"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-            <div className="p-4">
-              <FilterBar
-                filters={filters}
-                options={FILTER_OPTIONS}
-                onFilterChange={setFilter}
-                onFilterRemove={removeFilter}
-                onFiltersClear={clearFilters}
-              />
-            </div>
-            <div className="p-4 border-t">
-              <button
-                onClick={() => setShowFilters(false)}
-                className="w-full bg-primary-600 text-white rounded-lg py-3 font-medium"
-              >
-                Apply Filters
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Mobile Filters Sheet */}
+      <Modal
+        open={showFilters}
+        onClose={() => setShowFilters(false)}
+        title="Filters"
+        footer={<Button fullWidth onClick={() => setShowFilters(false)}>Show results</Button>}
+      >
+        <FilterBar
+          bare
+          filters={filters}
+          options={FILTER_OPTIONS}
+          onFilterChange={setFilter}
+          onFilterRemove={removeFilter}
+          onFiltersClear={clearFilters}
+        />
+      </Modal>
     </div>
   );
 }

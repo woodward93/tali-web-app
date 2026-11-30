@@ -1,14 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calculator, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
+import clsx from 'clsx';
 import { useAuth } from '../hooks/useAuth';
+import { AuthLayout } from '../components/AuthLayout';
+import { Button, Field, PasswordInput } from '../components/ui';
+import { Lock } from '../components/ui/icons';
+
+function passwordStrength(pw: string) {
+  let score = 0;
+  if (pw.length >= 6) score++;
+  if (pw.length >= 10) score++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+  if (/\d/.test(pw) || /[^A-Za-z0-9]/.test(pw)) score++;
+  return score; // 0..4
+}
 
 export function ResetPassword() {
   const { updatePassword } = useAuth();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
@@ -38,7 +49,7 @@ export function ResetPassword() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (password !== confirmPassword) {
       toast.error('Passwords do not match');
       return;
@@ -63,101 +74,70 @@ export function ResetPassword() {
     }
   };
 
+  const strength = passwordStrength(password);
+  const strengthLabel = ['Too short', 'Weak', 'Fair', 'Good', 'Strong'][strength];
+  const mismatch = confirmPassword.length > 0 && confirmPassword !== password;
+
   return (
-    <div className="min-h-screen flex">
-      {/* Left side - Illustration */}
-      <div className="hidden lg:flex lg:w-1/2 bg-primary-50 items-center justify-center p-12">
-        <div className="max-w-lg">
-          <img
-            src="https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&q=80&w=1000"
-            alt="Business illustration"
-            className="w-full h-auto rounded-2xl shadow-xl"
+    <AuthLayout
+      title="Set a new password"
+      subtitle="Choose a strong password to protect your account."
+    >
+      <form className="space-y-5" onSubmit={handleSubmit}>
+        <Field label="New password" htmlFor="password">
+          <PasswordInput
+            id="password"
+            icon={Lock}
+            autoComplete="new-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Enter new password"
           />
-          <div className="mt-8 text-center">
-            <h2 className="text-2xl font-bold text-gray-900">Create New Password</h2>
-            <p className="mt-2 text-gray-600">
-              Choose a strong password to protect your account.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Right side - Form */}
-      <div className="w-full lg:w-1/2 flex flex-col justify-center px-4 sm:px-6 lg:px-8 bg-white">
-        <div className="max-w-md w-full mx-auto">
-          <div className="text-center">
-            <div className="flex items-center justify-center gap-3 text-primary-600 mb-8">
-              <Calculator className="h-12 w-12" />
-              <h1 className="text-4xl font-extrabold">tali</h1>
-            </div>
-            <h2 className="mt-6 text-3xl font-bold text-gray-900">
-              Reset Your Password
-            </h2>
-            <p className="mt-2 text-sm text-gray-600">
-              Enter your new password below
-            </p>
-          </div>
-
-          <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-            <div className="space-y-4">
-              <div>
-                <label htmlFor="password" className="block text-sm font-medium text-gray-700">
-                  New Password
-                </label>
-                <div className="mt-1 relative">
-                  <input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500"
-                    placeholder="Enter new password"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-500"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-5 w-5" aria-hidden="true" />
-                    ) : (
-                      <Eye className="h-5 w-5" aria-hidden="true" />
+          {password && (
+            <div className="mt-2.5">
+              <div className="grid grid-cols-4 gap-1.5">
+                {[1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    className={clsx(
+                      'h-1 rounded-full transition-colors',
+                      i <= strength
+                        ? strength <= 1
+                          ? 'bg-red-500'
+                          : strength === 2
+                          ? 'bg-amber-500'
+                          : 'bg-emerald-500'
+                        : 'bg-gray-100'
                     )}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="confirm-password" className="block text-sm font-medium text-gray-700">
-                  Confirm New Password
-                </label>
-                <div className="mt-1">
-                  <input
-                    id="confirm-password"
-                    type={showPassword ? "text" : "password"}
-                    required
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500"
-                    placeholder="Confirm new password"
                   />
-                </div>
+                ))}
               </div>
+              <p className="mt-1.5 text-xs text-gray-500">{strengthLabel}</p>
             </div>
+          )}
+        </Field>
 
-            <div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50"
-              >
-                {loading ? 'Updating...' : 'Reset Password'}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+        <Field
+          label="Confirm new password"
+          htmlFor="confirm-password"
+          error={mismatch ? 'Passwords do not match' : undefined}
+        >
+          <PasswordInput
+            id="confirm-password"
+            icon={Lock}
+            autoComplete="new-password"
+            required
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Confirm new password"
+          />
+        </Field>
+
+        <Button type="submit" size="lg" fullWidth loading={loading}>
+          {loading ? 'Updating…' : 'Update password'}
+        </Button>
+      </form>
+    </AuthLayout>
   );
 }

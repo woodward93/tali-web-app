@@ -4,6 +4,9 @@ export interface InventoryItem {
   sku: string;
   quantity: number;
   unit_price: number;
+  type?: 'product' | 'service';
+  selling_price: number;
+  cost_price?: number | null;
 }
 
 export interface TransactionItem extends InventoryItem {
@@ -39,6 +42,8 @@ export interface Transaction {
   payment_status: PaymentStatus;
   date: string;
   created_at: string;
+  balance?: number;
+  contact?: { name: string; phone?: string | null } | null;
 }
 
 export interface UserProfile {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useParams, Outlet } from 'react-router-dom';
-import { ShoppingCart, Menu, X, Search } from 'lucide-react';
+import { ShoppingCart, Menu, X, Search } from '../../components/ui/icons';
 import { useShop } from '../../hooks/useShop';
 import { useCart } from '../../hooks/useCart';
 

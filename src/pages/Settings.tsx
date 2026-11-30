@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Upload, Trash2, Search, User, Building2 } from 'lucide-react';
+import { Upload, Trash2, Search, User, Building2 } from '../components/ui/icons';
 import { supabase, requireAuth } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { toast } from 'sonner';
@@ -313,7 +313,7 @@ export function Settings() {
                     value={userFormData.first_name || ''}
                     onChange={e => setUserFormData(prev => ({ ...prev, first_name: e.target.value }))}
                     placeholder="Enter your first name"
-                    className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                    className="mt-1"
                   />
                 </div>
                 <div>
@@ -323,7 +323,7 @@ export function Settings() {
                     value={userFormData.last_name || ''}
                     onChange={e => setUserFormData(prev => ({ ...prev, last_name: e.target.value }))}
                     placeholder="Enter your last name"
-                    className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                    className="mt-1"
                   />
                 </div>
               </div>
@@ -336,7 +336,7 @@ export function Settings() {
                   value={userFormData.phone || ''}
                   onChange={e => setUserFormData(prev => ({ ...prev, phone: e.target.value }))}
                   placeholder="Enter your phone number"
-                  className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  className="mt-1"
                 />
               </div>
 
@@ -346,7 +346,7 @@ export function Settings() {
                   type="email"
                   value={user?.email || ''}
                   disabled
-                  className="mt-1 block w-full rounded-lg border-gray-300 bg-gray-50 shadow-sm"
+                  className="mt-1 bg-gray-50"
                 />
                 <p className="mt-2 text-sm text-gray-500">
                   This is your sign up email address and cannot be changed.
@@ -360,7 +360,7 @@ export function Settings() {
                   onChange={e => setUserFormData(prev => ({ ...prev, address: e.target.value }))}
                   rows={3}
                   placeholder="Enter your address"
-                  className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  className="mt-1"
                 />
               </div>
 
@@ -480,7 +480,7 @@ export function Settings() {
                         value={userFormData.first_name || ''}
                         onChange={e => setUserFormData(prev => ({ ...prev, first_name: e.target.value }))}
                         placeholder="Enter your first name"
-                        className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                        className="mt-1"
                       />
                     </div>
 
@@ -491,7 +491,7 @@ export function Settings() {
                         value={userFormData.last_name || ''}
                         onChange={e => setUserFormData(prev => ({ ...prev, last_name: e.target.value }))}
                         placeholder="Enter your last name"
-                        className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                        className="mt-1"
                       />
                     </div>
                   </div>
@@ -504,7 +504,7 @@ export function Settings() {
                       value={userFormData.phone || ''}
                       onChange={e => setUserFormData(prev => ({ ...prev, phone: e.target.value }))}
                       placeholder="Enter your phone number"
-                      className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                      className="mt-1"
                     />
                   </div>
 
@@ -514,7 +514,7 @@ export function Settings() {
                       type="email"
                       value={user?.email || ''}
                       disabled
-                      className="mt-1 block w-full rounded-lg border-gray-300 bg-gray-50 shadow-sm"
+                      className="mt-1 bg-gray-50"
                     />
                     <p className="mt-2 text-sm text-gray-500">
                       This is your sign up email address and cannot be changed.
@@ -528,7 +528,7 @@ export function Settings() {
                       onChange={e => setUserFormData(prev => ({ ...prev, address: e.target.value }))}
                       rows={3}
                       placeholder="Enter your address"
-                      className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                      className="mt-1"
                     />
                   </div>
 
@@ -552,7 +552,7 @@ export function Settings() {
                       value={businessFormData.name}
                       onChange={e => setBusinessFormData(prev => ({ ...prev, name: e.target.value }))}
                       placeholder="Enter your business name"
-                      className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                      className="mt-1"
                     />
                   </div>
 
@@ -574,7 +574,7 @@ export function Settings() {
                         onFocus={() => setShowCountryDropdown(true)}
                         onBlur={() => setTimeout(() => setShowCountryDropdown(false), 200)}
                         placeholder="Search countries..."
-                        className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 pl-10"
+                        className="mt-1 pl-10"
                       />
                     </div>
                     {showCountryDropdown && (
@@ -629,7 +629,7 @@ export function Settings() {
                         onFocus={() => setShowCurrencyDropdown(true)}
                         onBlur={() => setTimeout(() => setShowCurrencyDropdown(false), 200)}
                         placeholder="Search currencies..."
-                        className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 pl-10"
+                        className="mt-1 pl-10"
                       />
                     </div>
                     {showCurrencyDropdown && (
@@ -705,7 +705,7 @@ export function Settings() {
                       onChange={e => setBusinessFormData(prev => ({ ...prev, address: e.target.value }))}
                       rows={3}
                       placeholder="Enter your business address"
-                      className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                      className="mt-1"
                     />
                   </div>
 

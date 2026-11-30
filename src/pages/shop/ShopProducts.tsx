@@ -4,7 +4,7 @@ import { useShop } from '../../hooks/useShop';
 import { useCart } from '../../hooks/useCart';
 import { formatCurrency } from '../../lib/format';
 import { supabase } from '../../lib/supabase';
-import { ShoppingCart, Filter } from 'lucide-react';
+import { ShoppingCart, Filter } from '../../components/ui/icons';
 import { toast } from 'sonner';
 import type { ShopProduct } from '../../types/shop';
 
@@ -198,7 +198,7 @@ export function ShopProducts() {
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
-                    className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                   
                   >
                     <option value="newest">Newest</option>
                     <option value="oldest">Oldest</option>

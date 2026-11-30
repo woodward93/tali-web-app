@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Settings, Share2, ExternalLink, DollarSign, Package, ShoppingBag, Search, Edit2, Trash2, Eye, Pencil, X, Check } from 'lucide-react';
+import { Plus, Settings, Share2, ExternalLink, DollarSign, Package, ShoppingBag, Search, Edit2, Trash2, Eye, Pencil, X, Check } from '../components/ui/icons';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
@@ -262,7 +262,7 @@ function OrderDetailsModal({ order, currency, onClose }: OrderDetailsModalProps)
         <div className="mt-6 flex justify-end">
           <button
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
+            className="secondary h-10 px-4 py-0"
           >
             Close
           </button>
@@ -855,14 +855,14 @@ export function OnlineShop() {
                 required
                 value={formData.name}
                 onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                className="mt-1"
               />
             </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700">Shop Domain</label>
               <div className="mt-1 flex rounded-md shadow-sm">
-                <span className="inline-flex items-center px-3 rounded-l-md border border-r-0 border-gray-300 bg-gray-50 text-gray-500 text-sm">
+                <span className="inline-flex items-center rounded-l-xl border border-r-0 border-gray-200 bg-gray-50 px-3 text-sm text-gray-500">
                   shop/
                 </span>
                 <input
@@ -870,7 +870,7 @@ export function OnlineShop() {
                   required
                   value={formData.domain}
                   onChange={e => setFormData(prev => ({ ...prev, domain: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') }))}
-                  className="flex-1 rounded-none rounded-r-md border-gray-300 focus:border-primary-500 focus:ring-primary-500"
+                  className="flex-1 rounded-l-none"
                 />
               </div>
               <p className="mt-2 text-sm text-gray-500">
@@ -884,7 +884,7 @@ export function OnlineShop() {
                 rows={3}
                 value={formData.description}
                 onChange={e => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                className="mt-1"
                 placeholder="Describe your shop and what you sell..."
               />
             </div>
@@ -893,7 +893,7 @@ export function OnlineShop() {
               <button
                 type="button"
                 onClick={() => setShowSetupForm(false)}
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
+                className="secondary h-10 px-4 py-0"
               >
                 Cancel
               </button>
@@ -1045,7 +1045,7 @@ export function OnlineShop() {
                         <select
                           value={method.type}
                           onChange={e => updateShippingMethod(method.id, { type: e.target.value as any })}
-                          className="w-full text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500"
+                         
                         >
                           <option value="free">Free Shipping</option>
                           <option value="pickup">Store Pickup</option>
@@ -1061,7 +1061,7 @@ export function OnlineShop() {
                           type="text"
                           value={method.name || getShippingMethodLabel(method)}
                           onChange={e => updateShippingMethod(method.id, { name: e.target.value })}
-                          className="w-full text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500"
+                         
                         />
                       </div>
 
@@ -1072,7 +1072,7 @@ export function OnlineShop() {
                             type="text"
                             value={method.location || ''}
                             onChange={e => updateShippingMethod(method.id, { location: e.target.value })}
-                            className="w-full text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500"
+                           
                             placeholder="e.g., Lagos, Abuja"
                           />
                         </div>
@@ -1086,7 +1086,7 @@ export function OnlineShop() {
                           step="0.01"
                           value={method.cost}
                           onChange={e => updateShippingMethod(method.id, { cost: parseFloat(e.target.value) || 0 })}
-                          className="w-full text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500"
+                         
                         />
                       </div>
                     </div>
@@ -1097,7 +1097,7 @@ export function OnlineShop() {
                           type="checkbox"
                           checked={method.enabled}
                           onChange={e => updateShippingMethod(method.id, { enabled: e.target.checked })}
-                          className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                         
                         />
                         <span className="ml-2 text-sm text-gray-600">Enabled</span>
                       </label>
@@ -1121,7 +1121,7 @@ export function OnlineShop() {
                   type="text"
                   value={shopSettings.bank_name}
                   onChange={e => setShopSettings(prev => ({ ...prev, bank_name: e.target.value }))}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  className="mt-1"
                   placeholder="Enter bank name"
                 />
               </div>
@@ -1132,7 +1132,7 @@ export function OnlineShop() {
                   type="text"
                   value={shopSettings.bank_account_number}
                   onChange={e => setShopSettings(prev => ({ ...prev, bank_account_number: e.target.value }))}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  className="mt-1"
                   placeholder="Enter account number"
                 />
               </div>
@@ -1143,7 +1143,7 @@ export function OnlineShop() {
                   type="text"
                   value={shopSettings.account_holder_name}
                   onChange={e => setShopSettings(prev => ({ ...prev, account_holder_name: e.target.value }))}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  className="mt-1"
                   placeholder="Enter account holder name"
                 />
               </div>
@@ -1153,7 +1153,7 @@ export function OnlineShop() {
           <div className="mt-6 flex justify-end gap-3">
             <button
               onClick={() => setShowSettings(false)}
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
+              className="secondary h-10 px-4 py-0"
             >
               Cancel
             </button>
@@ -1529,7 +1529,7 @@ export function OnlineShop() {
                   required
                   value={editShopData.name}
                   onChange={e => setEditShopData(prev => ({ ...prev, name: e.target.value }))}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  className="mt-1"
                 />
               </div>
 
@@ -1539,7 +1539,7 @@ export function OnlineShop() {
                   rows={3}
                   value={editShopData.description}
                   onChange={e => setEditShopData(prev => ({ ...prev, description: e.target.value }))}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  className="mt-1"
                 />
               </div>
 
@@ -1547,7 +1547,7 @@ export function OnlineShop() {
                 <button
                   type="button"
                   onClick={() => setShowEditShop(false)}
-                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
+                  className="secondary h-10 px-4 py-0"
                 >
                   Cancel
                 </button>

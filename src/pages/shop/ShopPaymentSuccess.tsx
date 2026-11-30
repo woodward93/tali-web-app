@@ -4,7 +4,7 @@ import { useShop } from '../../hooks/useShop';
 import { useCart } from '../../hooks/useCart';
 import { supabase } from '../../lib/supabase';
 import { formatCurrency } from '../../lib/format';
-import { CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { CheckCircle, XCircle, Loader2 } from '../../components/ui/icons';
 import { toast } from 'sonner';
 
 interface PendingOrderData {

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useShop } from '../../hooks/useShop';
 import { useCart } from '../../hooks/useCart';
 import { formatCurrency } from '../../lib/format';
-import { ArrowLeft, Minus, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Minus, Plus, Trash2 } from '../../components/ui/icons';
 
 interface CheckoutFormData {
   email: string;

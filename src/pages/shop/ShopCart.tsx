@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useShop } from '../../hooks/useShop';
 import { useCart } from '../../hooks/useCart';
 import { formatCurrency } from '../../lib/format';
-import { Minus, Plus, Trash2, ArrowLeft } from 'lucide-react';
+import { Minus, Plus, Trash2, ArrowLeft } from '../../components/ui/icons';
 
 export function ShopCart() {
   const { shop } = useShop();

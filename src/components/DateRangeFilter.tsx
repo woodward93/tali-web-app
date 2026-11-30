@@ -39,7 +39,7 @@ export function DateRangeFilter({ value, customRange, onChange }: DateRangeFilte
       <select
         value={value}
         onChange={(e) => handleOptionChange(e.target.value)}
-        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+       
       >
         {DATE_RANGES.map(range => (
           <option key={range.value} value={range.value}>
@@ -60,7 +60,7 @@ export function DateRangeFilter({ value, customRange, onChange }: DateRangeFilte
                 start: e.target.value
               }
             })}
-            className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+           
           />
           <input
             type="date"
@@ -72,7 +72,7 @@ export function DateRangeFilter({ value, customRange, onChange }: DateRangeFilte
                 end: e.target.value
               }
             })}
-            className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+           
           />
         </div>
       )}

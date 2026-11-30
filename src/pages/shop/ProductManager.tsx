@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Loader2 } from 'lucide-react';
+import { Plus, Loader2 } from '../../components/ui/icons';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
 import { ProductForm } from '../../components/shop/ProductForm';

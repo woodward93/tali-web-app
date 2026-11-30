@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Pencil, Trash2, X, Search, ArrowRight } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Search, ArrowRight } from '../components/ui/icons';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';

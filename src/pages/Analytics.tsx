@@ -17,7 +17,7 @@ import {
   ShoppingBag,
   Users,
   Wallet,
-} from 'lucide-react';
+} from '../components/ui/icons';
 import { format, subMonths, startOfYear, isAfter } from 'date-fns';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';

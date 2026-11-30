@@ -4,7 +4,7 @@ import { useShop } from '../../hooks/useShop';
 import { useCart } from '../../hooks/useCart';
 import { formatCurrency } from '../../lib/format';
 import { supabase } from '../../lib/supabase';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft, Check } from '../../components/ui/icons';
 import { toast } from 'sonner';
 
 interface ShippingMethod {

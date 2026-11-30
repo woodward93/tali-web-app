@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingBag, Package, CreditCard, Truck, Star, Heart, Gift, Tag, ShoppingCart, Zap } from 'lucide-react';
+import { ShoppingBag, Package, CreditCard, Truck, Star, Heart, Gift, Tag, ShoppingCart, Zap } from '../../components/ui/icons';
 import { useShop } from '../../hooks/useShop';
 import { formatCurrency } from '../../lib/format';
 import { supabase } from '../../lib/supabase';

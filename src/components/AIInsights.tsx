@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Brain, Lightbulb, TrendingUp, X, Volume2, VolumeX } from 'lucide-react';
+import { Brain, Lightbulb, TrendingUp, X, Volume2, VolumeX } from './ui/icons';
 import { Card, Title } from '@tremor/react';
 import { toast } from 'sonner';
 
@@ -278,7 +278,7 @@ export function AIInsights({ metrics, topProducts, topCustomers }: AIInsightsPro
               <div className="mt-8 flex justify-end">
                 <button
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
+                  className="secondary h-10 px-4 py-0"
                 >
                   Close
                 </button>

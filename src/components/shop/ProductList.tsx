@@ -1,5 +1,5 @@
 import React from 'react';
-import { Edit2, Trash2, Eye, Star } from 'lucide-react';
+import { Edit2, Trash2, Eye, Star } from '../ui/icons';
 import { formatCurrency } from '../../lib/format';
 import type { ShopProduct } from '../../types/shop';
 

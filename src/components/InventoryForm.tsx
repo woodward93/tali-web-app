@@ -2,7 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
-import { formatCurrency } from '../lib/format';
+import { currencyCode } from '../lib/format';
+import { Button, Field, IconButton } from './ui';
+import { Package, Plus, Tag, X } from './ui/icons';
 
 interface Category {
   id: string;
@@ -181,183 +183,162 @@ export function InventoryForm({ onClose, onSuccess, editItem, initialData, requi
     }
   };
 
-  return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="space-y-4">
-        <h3 className="text-lg font-medium text-gray-900">
-          {editItem ? 'Edit Inventory Item' : 'Add Inventory Item'}
-        </h3>
+  const code = currencyCode(businessProfile?.preferred_currency);
 
+  return (
+    <form onSubmit={handleSubmit}>
+      <div className="mb-5 flex items-start justify-between gap-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700">Type</label>
-          <div className="mt-1 flex gap-4">
-            <label className="inline-flex items-center">
-              <input
-                type="radio"
-                value="product"
-                checked={formData.type === 'product'}
-                onChange={e => setFormData(prev => ({ ...prev, type: e.target.value as 'product' | 'service' }))}
-                className="form-radio text-primary-600"
-              />
-              <span className="ml-2">Product</span>
-            </label>
-            <label className="inline-flex items-center">
-              <input
-                type="radio"
-                value="service"
-                checked={formData.type === 'service'}
-                onChange={e => setFormData(prev => ({ ...prev, type: e.target.value as 'product' | 'service' }))}
-                className="form-radio text-primary-600"
-              />
-              <span className="ml-2">Service</span>
-            </label>
+          <h3 className="text-lg font-semibold text-gray-900">
+            {editItem ? 'Edit item' : 'Add item'}
+          </h3>
+          <p className="mt-0.5 text-sm text-gray-500">
+            {formData.type === 'product' ? 'Physical goods you keep in stock.' : 'Work or services you charge for.'}
+          </p>
+        </div>
+        <IconButton icon={X} label="Close" size="sm" onClick={onClose} />
+      </div>
+
+      <div className="space-y-5">
+        <div>
+          <label>Type</label>
+          <div className="grid grid-cols-2 gap-2">
+            {([
+              { value: 'product', label: 'Product', icon: Package },
+              { value: 'service', label: 'Service', icon: Tag },
+            ] as const).map(opt => {
+              const active = formData.type === opt.value;
+              return (
+                <button
+                  type="button"
+                  key={opt.value}
+                  onClick={() => setFormData(prev => ({ ...prev, type: opt.value }))}
+                  aria-pressed={active}
+                  className={`h-12 justify-start gap-3 rounded-xl border px-3.5 py-0 font-medium shadow-none ${
+                    active
+                      ? 'border-primary-500 bg-primary-50/60 text-primary-700 ring-4 ring-primary-500/10'
+                      : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  <opt.icon className="h-5 w-5" />
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700">Name</label>
+        <Field label="Name" required>
           <input
             type="text"
             required
             value={formData.name}
             onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+            placeholder={formData.type === 'product' ? 'e.g. Rice 50kg' : 'e.g. Delivery'}
           />
-        </div>
+        </Field>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700">Category</label>
-          <div className="mt-1 flex flex-col sm:flex-row gap-4">
-            <div className="w-full sm:w-1/2">
-              <select
-                value={formData.category_id}
-                onChange={e => setFormData(prev => ({ ...prev, category_id: e.target.value }))}
-                className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
-              >
-                <option value="">Select a category</option>
-                {categories.map(category => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="hidden sm:flex items-center text-gray-500 font-medium">OR</div>
-            <div className="flex items-center sm:hidden justify-center text-gray-500 font-medium">OR</div>
-            <div className="flex w-full sm:w-auto gap-2">
+        <Field label="Category">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <select
+              value={formData.category_id}
+              onChange={e => setFormData(prev => ({ ...prev, category_id: e.target.value }))}
+              className="sm:flex-1"
+            >
+              <option value="">Select a category</option>
+              {categories.map(category => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+            <div className="flex gap-2 sm:flex-1">
               <input
                 type="text"
-                placeholder="Add new category"
+                placeholder="Or create new…"
                 value={newCategory}
                 onChange={e => setNewCategory(e.target.value)}
-                className="block flex-1 sm:w-48 rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                icon={Plus}
                 onClick={handleCreateCategory}
                 disabled={!newCategory.trim() || loading}
-                className="px-4 py-2 text-sm font-medium text-white bg-primary-500 rounded-md hover:bg-primary-600 disabled:opacity-50"
+                className="shrink-0"
               >
                 Add
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
+        </Field>
 
         {formData.type === 'product' && (
-          <>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">SKU (Optional)</label>
+          <div className="form-grid">
+            <Field label="SKU" hint="Optional stock-keeping code">
               <input
                 type="text"
                 value={formData.sku}
                 onChange={e => setFormData(prev => ({ ...prev, sku: e.target.value }))}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Quantity in Stock</label>
+            </Field>
+            <Field label="Quantity in stock">
               <input
                 type="number"
                 min="0"
                 value={formData.quantity}
                 onChange={e => setFormData(prev => ({ ...prev, quantity: parseInt(e.target.value) }))}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
-            </div>
-          </>
+            </Field>
+          </div>
         )}
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700">Description (Optional)</label>
-          <textarea
-            required={requireDescription}
-            value={formData.description}
-            onChange={e => setFormData(prev => ({ ...prev, description: e.target.value }))}
-            rows={3}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700">
-            Selling Price ({businessProfile?.preferred_currency})
-          </label>
-          <div className="currency-input-wrapper">
-            <div className="currency-symbol">
-              {businessProfile?.preferred_currency}
-            </div>
-            <input
-              type="number"
-              required
-              min="0"
-              step="0.01"
-              value={formData.selling_price}
-              onChange={e => setFormData(prev => ({ ...prev, selling_price: e.target.value }))}
-              className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
-            />
-          </div>
-        </div>
-
-        {formData.type === 'product' && (
-          <div>
-            <label className="block text-sm font-medium text-gray-700">
-              Cost Price ({businessProfile?.preferred_currency})
-            </label>
-            <div className="currency-input-wrapper">
-              <div className="currency-symbol">
-                {businessProfile?.preferred_currency}
-              </div>
+        <div className="form-grid">
+          <Field label="Selling price" required>
+            <div className="currency-input-wrapper mt-0">
+              <div className="currency-symbol">{code}</div>
               <input
                 type="number"
                 required
                 min="0"
                 step="0.01"
-                value={formData.cost_price}
-                onChange={e => setFormData(prev => ({ ...prev, cost_price: e.target.value }))}
-                className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                value={formData.selling_price}
+                onChange={e => setFormData(prev => ({ ...prev, selling_price: e.target.value }))}
               />
             </div>
-          </div>
-        )}
+          </Field>
+
+          {formData.type === 'product' && (
+            <Field label="Cost price" required>
+              <div className="currency-input-wrapper mt-0">
+                <div className="currency-symbol">{code}</div>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  step="0.01"
+                  value={formData.cost_price}
+                  onChange={e => setFormData(prev => ({ ...prev, cost_price: e.target.value }))}
+                />
+              </div>
+            </Field>
+          )}
+        </div>
+
+        <Field label={requireDescription ? 'Description' : 'Description (optional)'} required={requireDescription}>
+          <textarea
+            required={requireDescription}
+            value={formData.description}
+            onChange={e => setFormData(prev => ({ ...prev, description: e.target.value }))}
+            rows={3}
+          />
+        </Field>
       </div>
 
-      <div className="flex justify-end gap-3">
-        <button
-          type="button"
-          onClick={onClose}
-          className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 roundedS-md hover:bg-gray-50"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={loading}
-          className="px-4 py-2 text-sm font-medium text-white bg-primary-500 rounded-md hover:bg-primary-600 disabled:opacity-50"
-        >
-          {loading ? 'Saving...' : (editItem ? 'Update Item' : 'Save Item')}
-        </button>
+      <div className="mt-6 flex flex-col-reverse gap-2 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end">
+        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="submit" loading={loading}>
+          {loading ? 'Saving…' : editItem ? 'Update item' : 'Save item'}
+        </Button>
       </div>
     </form>
   );

@@ -4,7 +4,7 @@ import { useShop } from '../../hooks/useShop';
 import { useCart } from '../../hooks/useCart';
 import { formatCurrency } from '../../lib/format';
 import { supabase } from '../../lib/supabase';
-import { ShoppingCart, Minus, Plus, ArrowLeft } from 'lucide-react';
+import { ShoppingCart, Minus, Plus, ArrowLeft } from '../../components/ui/icons';
 import { toast } from 'sonner';
 import type { ShopProduct } from '../../types/shop';
 

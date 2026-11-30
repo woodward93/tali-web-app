@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Upload, Loader2 } from 'lucide-react';
+import { Upload, Loader2 } from './ui/icons';
 import { toast } from 'sonner';
 
 interface BankStatementUploadProps {
