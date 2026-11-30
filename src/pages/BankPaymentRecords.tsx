@@ -22,6 +22,8 @@ import { formatMoney } from '../lib/format';
 import { DataTable } from '../components/DataTable';
 import { FilterBar } from '../components/FilterBar';
 import { useFilters } from '../lib/hooks/useFilters';
+import { getDateQueryBounds } from '../lib/dateRanges';
+import type { DateRangeFilterValue } from '../lib/dateRanges';
 import { MobileDataControls } from '../components/MobileDataControls';
 import { BankStatementUpload } from '../components/BankStatementUpload';
 import { InventoryForm } from '../components/InventoryForm';
@@ -41,10 +43,7 @@ interface BankPaymentRecord {
 
 interface TransactionFilters {
   type: 'money-in' | 'money-out' | '';
-  date_range: {
-    start: string;
-    end: string;
-  };
+  date_range: DateRangeFilterValue;
 }
 
 const FILTER_OPTIONS = [
@@ -135,11 +134,12 @@ export function BankPaymentRecords() {
       if (filters.type) {
         query = query.eq('type', filters.type);
       }
-      if (filters.date_range?.start) {
-        query = query.gte('date', filters.date_range.start);
+      const dateBounds = getDateQueryBounds(filters.date_range);
+      if (dateBounds?.from) {
+        query = query.gte('date', dateBounds.from);
       }
-      if (filters.date_range?.end) {
-        query = query.lte('date', filters.date_range.end);
+      if (dateBounds?.to) {
+        query = query.lt('date', dateBounds.to);
       }
 
       if (search) {

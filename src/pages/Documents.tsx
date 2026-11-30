@@ -24,6 +24,8 @@ import { generatePDF } from '../lib/pdf';
 import { DataTable } from '../components/DataTable';
 import { FilterBar } from '../components/FilterBar';
 import { useFilters } from '../lib/hooks/useFilters';
+import { getDateQueryBounds } from '../lib/dateRanges';
+import type { DateRangeFilterValue } from '../lib/dateRanges';
 import { MobileDataControls } from '../components/MobileDataControls';
 import type { Transaction } from '../types';
 
@@ -50,10 +52,7 @@ interface ReceiptInvoice {
 interface DocumentFilters {
   type: 'receipt' | 'invoice' | '';
   status: 'draft' | 'sent' | 'viewed' | '';
-  date_range: {
-    option: string;
-    customRange: { start: string; end: string };
-  };
+  date_range: DateRangeFilterValue;
 }
 
 interface DocumentPreviewProps {
@@ -341,10 +340,12 @@ export function Documents() {
       if (filters.status) {
         query = query.eq('status', filters.status);
       }
-      if (filters.date_range?.customRange) {
-        query = query
-          .gte('created_at', filters.date_range.customRange.start)
-          .lte('created_at', filters.date_range.customRange.end);
+      const dateBounds = getDateQueryBounds(filters.date_range);
+      if (dateBounds?.from) {
+        query = query.gte('created_at', dateBounds.from);
+      }
+      if (dateBounds?.to) {
+        query = query.lt('created_at', dateBounds.to);
       }
 
       if (search) {

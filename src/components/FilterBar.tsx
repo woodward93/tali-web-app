@@ -59,9 +59,10 @@ export function FilterBar<T>({
             )}
             {option.type === 'dateRange' && (
               <DateRangeFilter
-                value={(filters as Record<string, DateFilterValue | undefined>)[option.key as string]?.option || 'this_month'}
+                value={(filters as Record<string, DateFilterValue | undefined>)[option.key as string]?.option || ''}
                 customRange={(filters as Record<string, DateFilterValue | undefined>)[option.key as string]?.customRange}
                 onChange={(range) => onFilterChange(option.key, range)}
+                onClear={() => onFilterRemove(option.key)}
               />
             )}
           </div>
@@ -79,10 +80,10 @@ export function FilterBar<T>({
               const opt = option.options?.find((o) => o.value === value);
               label = `${option.label}: ${opt?.label || value}`;
             } else if (option.type === 'dateRange') {
-              const range = value as { option: string; customRange: { start: string; end: string } };
+              const range = value as { option: string; customRange?: { start: string; end: string } };
               const dateRange = DATE_RANGES.find((r) => r.value === range.option);
               if (range.option === 'custom') {
-                label = `${option.label}: ${range.customRange.start} to ${range.customRange.end}`;
+                label = `${option.label}: ${range.customRange?.start || '…'} to ${range.customRange?.end || '…'}`;
               } else {
                 label = `${option.label}: ${dateRange?.label || 'Custom Range'}`;
               }

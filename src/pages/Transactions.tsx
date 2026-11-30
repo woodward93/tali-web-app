@@ -25,6 +25,8 @@ import { formatMoney } from '../lib/format';
 import { DataTable } from '../components/DataTable';
 import { FilterBar } from '../components/FilterBar';
 import { useFilters } from '../lib/hooks/useFilters';
+import { getDateQueryBounds } from '../lib/dateRanges';
+import type { DateRangeFilterValue } from '../lib/dateRanges';
 import { exportToCSV, exportToExcel } from '../lib/export';
 import { MobileDataControls } from '../components/MobileDataControls';
 import type { Transaction, TransactionType } from '../types';
@@ -33,10 +35,7 @@ interface TransactionFilters {
   type: TransactionType | '';
   payment_status: string;
   payment_method: string;
-  date_range: {
-    start: string;
-    end: string;
-  };
+  date_range: DateRangeFilterValue;
 }
 
 const FILTER_OPTIONS = [
@@ -184,11 +183,12 @@ export function Transactions() {
       if (filters.payment_method) {
         query = query.eq('payment_method', filters.payment_method);
       }
-      if (filters.date_range?.start) {
-        query = query.gte('date', filters.date_range.start);
+      const dateBounds = getDateQueryBounds(filters.date_range);
+      if (dateBounds?.from) {
+        query = query.gte('date', dateBounds.from);
       }
-      if (filters.date_range?.end) {
-        query = query.lte('date', filters.date_range.end);
+      if (dateBounds?.to) {
+        query = query.lt('date', dateBounds.to);
       }
 
       if (search) {

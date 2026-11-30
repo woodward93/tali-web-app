@@ -1,47 +1,48 @@
-import React, { useState } from 'react';
+import { format } from 'date-fns';
 import { DATE_RANGES } from '../lib/dateRanges';
 
 interface DateRangeFilterProps {
+  /** Selected option; empty string means "All time" (no filter). */
   value: string;
   customRange?: { start: string; end: string };
   onChange: (range: { option: string; customRange?: { start: string; end: string } }) => void;
+  /** Called when "All time" is chosen, so the filter can be removed. */
+  onClear?: () => void;
 }
 
-export function DateRangeFilter({ value, customRange, onChange }: DateRangeFilterProps) {
-  const [showCustomRange, setShowCustomRange] = useState(value === 'custom');
+export function DateRangeFilter({ value, customRange, onChange, onClear }: DateRangeFilterProps) {
+  const showCustomRange = value === 'custom';
 
   const handleOptionChange = (option: string) => {
+    if (!option) {
+      onClear?.();
+      return;
+    }
     if (option === 'custom') {
-      setShowCustomRange(true);
-      const today = new Date().toISOString().split('T')[0];
+      const today = format(new Date(), 'yyyy-MM-dd');
       onChange({
         option: 'custom',
-        customRange: customRange || {
-          start: today,
-          end: today
-        }
+        customRange: customRange?.start ? customRange : { start: today, end: today },
       });
-    } else {
-      setShowCustomRange(false);
-      const dateRange = DATE_RANGES.find(range => range.value === option);
-      if (dateRange) {
-        const range = dateRange.getRange();
-        onChange({
-          option,
-          customRange: range
-        });
-      }
+      return;
+    }
+    const dateRange = DATE_RANGES.find((range) => range.value === option);
+    if (dateRange) {
+      onChange({ option, customRange: dateRange.getRange() });
     }
   };
 
+  const setCustom = (patch: Partial<{ start: string; end: string }>) =>
+    onChange({
+      option: 'custom',
+      customRange: { start: customRange?.start || '', end: customRange?.end || '', ...patch },
+    });
+
   return (
     <div className="space-y-2">
-      <select
-        value={value}
-        onChange={(e) => handleOptionChange(e.target.value)}
-       
-      >
-        {DATE_RANGES.map(range => (
+      <select value={value} onChange={(e) => handleOptionChange(e.target.value)}>
+        <option value="">All time</option>
+        {DATE_RANGES.map((range) => (
           <option key={range.value} value={range.value}>
             {range.label}
           </option>
@@ -49,30 +50,20 @@ export function DateRangeFilter({ value, customRange, onChange }: DateRangeFilte
       </select>
 
       {showCustomRange && (
-        <div className="flex flex-col sm:flex-row gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <input
             type="date"
+            aria-label="Start date"
             value={customRange?.start || ''}
-            onChange={(e) => onChange({
-              option: 'custom',
-              customRange: {
-                ...customRange,
-                start: e.target.value
-              }
-            })}
-           
+            max={customRange?.end || undefined}
+            onChange={(e) => setCustom({ start: e.target.value })}
           />
           <input
             type="date"
+            aria-label="End date"
             value={customRange?.end || ''}
-            onChange={(e) => onChange({
-              option: 'custom',
-              customRange: {
-                ...customRange,
-                end: e.target.value
-              }
-            })}
-           
+            min={customRange?.start || undefined}
+            onChange={(e) => setCustom({ end: e.target.value })}
           />
         </div>
       )}
