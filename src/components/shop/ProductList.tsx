@@ -13,7 +13,7 @@ interface ProductListProps {
 
 export function ProductList({ products, currency, onEdit, onDelete, onView }: ProductListProps) {
   return (
-    <div className="bg-white shadow rounded-lg overflow-hidden">
+    <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-card">
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
@@ -79,8 +79,8 @@ export function ProductList({ products, currency, onEdit, onDelete, onView }: Pr
                 <td className="px-6 py-4 whitespace-nowrap">
                   <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                     product.active
-                      ? 'bg-green-100 text-green-800'
-                      : 'bg-gray-100 text-gray-800'
+                      ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15'
+                      : 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/15'
                   }`}>
                     {product.active ? 'Active' : 'Inactive'}
                   </span>

@@ -476,7 +476,7 @@ export const Input = forwardRef<
   HTMLInputElement,
   React.InputHTMLAttributes<HTMLInputElement> & { icon?: IconComponent; trailing?: React.ReactNode }
 >(({ icon: Icon, trailing, className, ...props }, ref) => (
-  <div className="relative">
+  <div className="relative w-full">
     {Icon && (
       <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400">
         <Icon className="h-[18px] w-[18px]" />

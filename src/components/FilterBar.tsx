@@ -9,6 +9,8 @@ interface FilterOption<T> {
   options?: { value: string; label: string }[];
 }
 
+type DateFilterValue = { option: string; customRange?: { start: string; end: string } };
+
 interface FilterBarProps<T> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   filters: Partial<T> | Record<string, any>;
@@ -57,8 +59,8 @@ export function FilterBar<T>({
             )}
             {option.type === 'dateRange' && (
               <DateRangeFilter
-                value={(filters as Record<string, any>)[option.key as string]?.option || 'this_month'}
-                customRange={(filters as Record<string, any>)[option.key as string]?.customRange}
+                value={(filters as Record<string, DateFilterValue | undefined>)[option.key as string]?.option || 'this_month'}
+                customRange={(filters as Record<string, DateFilterValue | undefined>)[option.key as string]?.customRange}
                 onChange={(range) => onFilterChange(option.key, range)}
               />
             )}

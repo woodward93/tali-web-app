@@ -40,8 +40,8 @@ export function Auth() {
             toast.success('Account created successfully! Please set up your business profile.');
             navigate('/settings');
           }
-        } catch (err: any) {
-          if (err.message === 'User already registered') {
+        } catch (err) {
+          if (err instanceof Error && err.message === 'User already registered') {
             setError('An account with this email already exists. Please sign in instead.');
             toast.error('Account already exists');
             setMode('signin');

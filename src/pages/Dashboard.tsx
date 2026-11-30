@@ -53,6 +53,7 @@ import {
   ChartLine,
 } from '../components/ui/icons';
 import type { IconComponent } from '../components/ui/icons';
+import { ChartTooltip } from '../components/ui/ChartTooltip';
 
 type DateRange = '1M' | '3M' | '6M' | 'YTD' | 'ALL';
 
@@ -744,32 +745,6 @@ function MiniStat({ label, value, className }: { label: string; value: ReactNode
       <p className={`tabular truncate text-sm font-semibold text-gray-900 sm:mt-0.5 sm:text-base ${className ?? ''}`}>
         {value}
       </p>
-    </div>
-  );
-}
-
-function ChartTooltip({
-  active,
-  payload,
-  label,
-  currency,
-}: {
-  active?: boolean;
-  payload?: { name: string; value: number; color: string }[];
-  label?: string;
-  currency?: string;
-}) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="rounded-xl border border-gray-100 bg-white px-3 py-2.5 text-xs shadow-popover">
-      <p className="mb-1.5 font-semibold text-gray-900">{label}</p>
-      {payload.map((p) => (
-        <p key={p.name} className="flex items-center gap-2 text-gray-600">
-          <span className="h-2 w-2 rounded-sm" style={{ background: p.color }} />
-          {p.name}
-          <span className="tabular ml-auto pl-4 font-semibold text-gray-900">{formatMoney(p.value, currency)}</span>
-        </p>
-      ))}
     </div>
   );
 }

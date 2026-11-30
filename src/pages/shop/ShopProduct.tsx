@@ -120,7 +120,7 @@ export function ShopProduct() {
               <div className="h-8 w-3/4 bg-gray-100 rounded animate-pulse" />
               <div className="mt-3 h-6 w-1/4 bg-gray-100 rounded animate-pulse" />
               <div className="mt-6 h-24 w-full bg-gray-100 rounded animate-pulse" />
-              <div className="mt-6 h-12 w-full bg-primary-600 rounded-md animate-pulse" />
+              <div className="mt-6 h-12 w-full bg-primary-600 rounded-xl animate-pulse" />
             </div>
           </div>
         </div>
@@ -137,7 +137,7 @@ export function ShopProduct() {
             <p className="mt-2 text-gray-600">The product you're looking for doesn't exist.</p>
             <Link
               to="../products"
-              className="mt-4 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-primary-600 bg-primary-50 hover:bg-primary-100"
+              className="mt-4 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-xl text-primary-600 bg-primary-50 hover:bg-primary-100"
             >
               <ArrowLeft className="h-4 w-4 mr-2" />
               Back to Products
@@ -190,14 +190,14 @@ export function ShopProduct() {
                     <button
                       key={index}
                       onClick={() => setSelectedImage(index)}
-                      className={`relative flex h-24 cursor-pointer items-center justify-center rounded-md bg-white text-sm font-medium uppercase text-gray-900 hover:bg-gray-50 focus:outline-none focus:ring focus:ring-opacity-50 focus:ring-offset-4 ${
+                      className={`relative flex h-24 cursor-pointer items-center justify-center rounded-xl bg-white text-sm font-medium uppercase text-gray-900 hover:bg-gray-50 focus:outline-none focus:ring focus:ring-opacity-50 focus:ring-offset-4 ${
                         index === selectedImage
                           ? 'ring-2 ring-primary-500'
                           : ''
                       }`}
                     >
                       <span className="sr-only">Image {index + 1}</span>
-                      <span className="absolute inset-0 overflow-hidden rounded-md">
+                      <span className="absolute inset-0 overflow-hidden rounded-xl">
                         <img
                           src={image}
                           alt=""
@@ -205,7 +205,7 @@ export function ShopProduct() {
                         />
                       </span>
                      {index === selectedImage && (
-                       <span className="absolute inset-0 ring-2 ring-primary-500 rounded-md" aria-hidden="true" />
+                       <span className="absolute inset-0 ring-2 ring-primary-500 rounded-xl" aria-hidden="true" />
                      )}
                     </button>
                   ))}
@@ -222,7 +222,7 @@ export function ShopProduct() {
                   className="h-full w-full object-cover object-center sm:rounded-lg"
                 />
               ) : (
-                <div className="h-full w-full bg-gray-200 flex items-center justify-center sm:rounded-lg">
+                <div className="h-full w-full bg-gray-100 flex items-center justify-center sm:rounded-lg">
                   <span className="text-gray-400">No image available</span>
                 </div>
               )}
@@ -249,7 +249,7 @@ export function ShopProduct() {
               </div>
              {product.featured && (
                <div className="mt-2">
-                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700">
                    Featured Product
                  </span>
                </div>
@@ -283,7 +283,7 @@ export function ShopProduct() {
                 <label htmlFor="quantity" className="text-sm font-medium text-gray-700">
                   Quantity:
                 </label>
-                <div className="flex items-center border border-gray-300 rounded-md">
+                <div className="flex items-center border border-gray-200 rounded-xl">
                   <button
                     type="button"
                     onClick={() => adjustQuantity(-1)}
@@ -307,7 +307,7 @@ export function ShopProduct() {
               <button
                 onClick={handleAddToCart}
                 disabled={isOutOfStock}
-                className="flex w-full items-center justify-center rounded-md border border-transparent bg-primary-600 px-8 py-3 text-base font-medium text-white hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                className="flex w-full items-center justify-center rounded-xl border border-transparent bg-primary-600 px-8 py-3 text-base font-medium text-white hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:bg-gray-300 disabled:cursor-not-allowed"
               >
                 <ShoppingCart className="h-5 w-5 mr-2" />
                 {isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
@@ -325,7 +325,7 @@ export function ShopProduct() {
             <div className="mt-6 grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4 xl:gap-x-8">
               {relatedProducts.map((relatedProduct) => (
                 <div key={relatedProduct.id} className="group relative">
-                  <div className="aspect-h-1 aspect-w-1 w-full overflow-hidden rounded-md bg-gray-200 lg:aspect-none group-hover:opacity-75 lg:h-80">
+                  <div className="aspect-h-1 aspect-w-1 w-full overflow-hidden rounded-xl bg-gray-100 lg:aspect-none group-hover:opacity-75 lg:h-80">
                     {relatedProduct.images && relatedProduct.images.length > 0 ? (
                       <img
                         src={relatedProduct.images[0]}
@@ -333,7 +333,7 @@ export function ShopProduct() {
                         className="h-full w-full object-cover object-center lg:h-full lg:w-full"
                       />
                     ) : (
-                      <div className="h-full w-full bg-gray-200 flex items-center justify-center">
+                      <div className="h-full w-full bg-gray-100 flex items-center justify-center">
                         <span className="text-gray-400 text-sm">No image</span>
                       </div>
                     )}

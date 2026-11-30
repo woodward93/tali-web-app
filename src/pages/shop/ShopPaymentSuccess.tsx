@@ -400,7 +400,7 @@ export function ShopPaymentSuccess() {
               </p>
               <Link
                 to="/"
-                className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700"
+                className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-xl text-white bg-primary-600 hover:bg-primary-700"
               >
                 Go to Homepage
               </Link>
@@ -436,7 +436,7 @@ export function ShopPaymentSuccess() {
               </p>
               {orderNumber && (
                 <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
-                  <p className="text-green-800 font-medium">
+                  <p className="text-emerald-700 font-medium">
                     Order Number: {orderNumber}
                   </p>
                   <p className="text-green-600 text-sm">
@@ -447,13 +447,13 @@ export function ShopPaymentSuccess() {
               <div className="flex gap-4">
                 <Link
                   to={`/shop/${domain}`}
-                  className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700"
+                  className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-xl text-white bg-primary-600 hover:bg-primary-700"
                 >
                   Continue Shopping
                 </Link>
                 <Link
                   to={`/shop/${domain}/products`}
-                  className="inline-flex items-center px-6 py-3 border border-gray-300 text-base font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
+                  className="inline-flex items-center px-6 py-3 border border-gray-200 text-base font-medium rounded-xl text-gray-700 bg-white hover:bg-gray-50"
                 >
                   View Products
                 </Link>
@@ -469,20 +469,20 @@ export function ShopPaymentSuccess() {
                 {error || 'There was an issue processing your payment. Please try again.'}
               </p>
               <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
-                <p className="text-red-800 text-sm">
+                <p className="text-red-700 text-sm">
                   If you believe this is an error, please contact our support team.
                 </p>
               </div>
               <div className="flex gap-4">
                 <button
                   onClick={() => navigate(`/shop/${domain}/checkout`)}
-                  className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700"
+                  className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-xl text-white bg-primary-600 hover:bg-primary-700"
                 >
                   Try Again
                 </button>
                 <Link
                   to={`/shop/${domain}`}
-                  className="inline-flex items-center px-6 py-3 border border-gray-300 text-base font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
+                  className="inline-flex items-center px-6 py-3 border border-gray-200 text-base font-medium rounded-xl text-gray-700 bg-white hover:bg-gray-50"
                 >
                   Back to Shop
                 </Link>

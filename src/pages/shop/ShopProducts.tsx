@@ -150,7 +150,7 @@ export function ShopProducts() {
           </h1>
           <button
             onClick={() => setShowFilters(!showFilters)}
-            className="lg:hidden inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+            className="lg:hidden inline-flex items-center px-4 py-2 border border-gray-200 rounded-xl shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
           >
             <Filter className="h-4 w-4 mr-2" />
             Filters
@@ -216,10 +216,10 @@ export function ShopProducts() {
               <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:gap-x-8">
                 {[...Array(6)].map((_, index) => (
                   <div key={index} className="group relative animate-pulse">
-                    <div className="aspect-h-1 aspect-w-1 w-full overflow-hidden rounded-md bg-gray-200 lg:aspect-none lg:h-80" />
+                    <div className="aspect-h-1 aspect-w-1 w-full overflow-hidden rounded-xl bg-gray-100 lg:aspect-none lg:h-80" />
                     <div className="mt-4 space-y-2">
-                      <div className="h-4 bg-gray-200 rounded w-3/4" />
-                      <div className="h-4 bg-gray-200 rounded w-1/4" />
+                      <div className="h-4 bg-gray-100 rounded w-3/4" />
+                      <div className="h-4 bg-gray-100 rounded w-1/4" />
                     </div>
                   </div>
                 ))}
@@ -238,7 +238,7 @@ export function ShopProducts() {
                   return (
                     <div key={product.id} className="group relative">
                       <Link to={`${product.id}`}>
-                        <div className="aspect-h-1 aspect-w-1 w-full overflow-hidden rounded-md bg-gray-200 lg:aspect-none group-hover:opacity-75 lg:h-80">
+                        <div className="aspect-h-1 aspect-w-1 w-full overflow-hidden rounded-xl bg-gray-100 lg:aspect-none group-hover:opacity-75 lg:h-80">
                           {product.images && product.images.length > 0 ? (
                             <img
                               src={product.images[0]}
@@ -246,7 +246,7 @@ export function ShopProducts() {
                               className="h-full w-full object-cover object-center lg:h-full lg:w-full"
                             />
                           ) : (
-                            <div className="h-full w-full bg-gray-200 flex items-center justify-center">
+                            <div className="h-full w-full bg-gray-100 flex items-center justify-center">
                               <span className="text-gray-400 text-sm">No image</span>
                             </div>
                           )}
@@ -291,7 +291,7 @@ export function ShopProducts() {
                         <button
                           onClick={(e) => handleAddToCart(e, product)}
                           disabled={isOutOfStock}
-                          className="w-full flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                          className="w-full flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-xl text-white bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
                         >
                           <ShoppingCart className="h-4 w-4 mr-2" />
                           {isOutOfStock ? 'Out of Stock' : 'Add to Cart'}

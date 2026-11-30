@@ -22,14 +22,16 @@ import { ShopCheckout } from './pages/shop/ShopCheckout';
 import { ShopShipping } from './pages/shop/ShopShipping';
 import { ShopPaymentSuccess } from './pages/shop/ShopPaymentSuccess';
 import { useAuth } from './hooks/useAuth';
+import { Logo, Spinner } from './components/ui';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-5 bg-canvas">
+        <Logo size="lg" />
+        <Spinner className="h-6 w-6" />
       </div>
     );
   }

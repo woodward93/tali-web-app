@@ -67,10 +67,10 @@ export function ShopHome() {
             // Loading skeletons
             [...Array(4)].map((_, index) => (
               <div key={index} className="group relative animate-pulse">
-                <div className="aspect-h-1 aspect-w-1 w-full overflow-hidden rounded-md bg-gray-200 lg:aspect-none lg:h-80" />
+                <div className="aspect-h-1 aspect-w-1 w-full overflow-hidden rounded-xl bg-gray-100 lg:aspect-none lg:h-80" />
                 <div className="mt-4 space-y-2">
-                  <div className="h-4 bg-gray-200 rounded w-3/4" />
-                  <div className="h-4 bg-gray-200 rounded w-1/4" />
+                  <div className="h-4 bg-gray-100 rounded w-3/4" />
+                  <div className="h-4 bg-gray-100 rounded w-1/4" />
                 </div>
               </div>
             ))
@@ -81,7 +81,7 @@ export function ShopHome() {
           ) : (
             products.map((product) => (
               <div key={product.id} className="group relative">
-                <div className="aspect-h-1 aspect-w-1 w-full overflow-hidden rounded-md bg-gray-200 lg:aspect-none group-hover:opacity-75 lg:h-80">
+                <div className="aspect-h-1 aspect-w-1 w-full overflow-hidden rounded-xl bg-gray-100 lg:aspect-none group-hover:opacity-75 lg:h-80">
                   {product.images && product.images.length > 0 ? (
                     <img
                       src={product.images[0]}
@@ -89,7 +89,7 @@ export function ShopHome() {
                       className="h-full w-full object-cover object-center lg:h-full lg:w-full"
                     />
                   ) : (
-                    <div className="h-full w-full bg-gray-200 flex items-center justify-center">
+                    <div className="h-full w-full bg-gray-100 flex items-center justify-center">
                       <span className="text-gray-400 text-sm">No image</span>
                     </div>
                   )}
@@ -132,7 +132,7 @@ export function ShopHome() {
       {/* Hero section */}
       <div className="relative">
         {/* Solid blue background */}
-        <div className="absolute inset-0 bg-blue-600" />
+        <div className="absolute inset-0 bg-primary-600" />
         
         {/* E-commerce Icons and Doodles */}
         <div className="absolute inset-0 overflow-hidden">
@@ -197,7 +197,7 @@ export function ShopHome() {
             <div className="mt-10">
               <Link
                 to="products"
-                className="inline-block rounded-md border border-transparent bg-white px-8 py-3 text-base font-medium text-primary-600 hover:bg-gray-50 shadow-lg hover:shadow-xl transition-all duration-200 transform hover:scale-105"
+                className="inline-block rounded-xl border border-transparent bg-white px-8 py-3 text-base font-medium text-primary-600 hover:bg-gray-50 shadow-popover hover:shadow-xl transition-all duration-200 transform hover:scale-105"
               >
                 Shop Now
               </Link>
@@ -223,7 +223,7 @@ export function ShopHome() {
             <div className="text-center">
               <Link
                 to="products"
-                className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-primary-600 bg-primary-50 hover:bg-primary-100"
+                className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-xl text-primary-600 bg-primary-50 hover:bg-primary-100"
               >
                 View All Products
               </Link>

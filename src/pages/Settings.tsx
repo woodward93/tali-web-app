@@ -1,6 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Upload, Trash2, Search, User, Building2 } from '../components/ui/icons';
+import { Upload, Trash2, Search, User, Building2, ArrowRight, AlertCircle, CheckCircle } from '../components/ui/icons';
+import {
+  Avatar,
+  Button,
+  Card,
+  CardHeader,
+  Field,
+  IconButton,
+  Input,
+  PageHeader,
+  PageLoader,
+  SegmentedControl,
+  buttonClass,
+} from '../components/ui';
 import { supabase, requireAuth } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { toast } from 'sonner';
@@ -288,440 +301,323 @@ export function Settings() {
     CURRENCIES[businessFormData.preferred_currency as keyof typeof CURRENCIES] : null;
 
   if (!profileLoaded || (loading && !isFirstTimeUser)) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-      </div>
-    );
+    return <PageLoader />;
   }
+
+  // Rendered via a function (not a component) so inputs keep focus between renders
+  const profileFields = () => (
+    <>
+      <div className="form-grid">
+        <Field label="First name">
+          <input
+            type="text"
+            value={userFormData.first_name || ''}
+            onChange={e => setUserFormData(prev => ({ ...prev, first_name: e.target.value }))}
+            placeholder="Enter your first name"
+          />
+        </Field>
+        <Field label="Last name">
+          <input
+            type="text"
+            value={userFormData.last_name || ''}
+            onChange={e => setUserFormData(prev => ({ ...prev, last_name: e.target.value }))}
+            placeholder="Enter your last name"
+          />
+        </Field>
+      </div>
+
+      <div className="form-grid">
+        <Field label="Phone number" required>
+          <input
+            type="tel"
+            required
+            value={userFormData.phone || ''}
+            onChange={e => setUserFormData(prev => ({ ...prev, phone: e.target.value }))}
+            placeholder="Enter your phone number"
+          />
+        </Field>
+        <Field label="Email address" hint="Your sign-up email can't be changed.">
+          <input type="email" value={user?.email || ''} disabled />
+        </Field>
+      </div>
+
+      <Field label="Address">
+        <textarea
+          value={userFormData.address || ''}
+          onChange={e => setUserFormData(prev => ({ ...prev, address: e.target.value }))}
+          rows={3}
+          placeholder="Enter your address"
+        />
+      </Field>
+    </>
+  );
 
   // For first-time users, show only the profile form
   if (isFirstTimeUser) {
     return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-white rounded-lg shadow-sm">
-          <div className="px-4 py-4 sm:px-6 border-b">
-            <h2 className="text-lg font-medium text-gray-900">Welcome! Let's set up your profile</h2>
-          </div>
-          <div className="p-4 sm:p-6">
-            <form onSubmit={handleUserProfileSubmit} className="space-y-4 sm:space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">First Name</label>
-                  <input
-                    type="text"
-                    value={userFormData.first_name || ''}
-                    onChange={e => setUserFormData(prev => ({ ...prev, first_name: e.target.value }))}
-                    placeholder="Enter your first name"
-                    className="mt-1"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Last Name</label>
-                  <input
-                    type="text"
-                    value={userFormData.last_name || ''}
-                    onChange={e => setUserFormData(prev => ({ ...prev, last_name: e.target.value }))}
-                    placeholder="Enter your last name"
-                    className="mt-1"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Phone Number <span className="text-red-500">*</span></label>
-                <input
-                  type="tel"
-                  required
-                  value={userFormData.phone || ''}
-                  onChange={e => setUserFormData(prev => ({ ...prev, phone: e.target.value }))}
-                  placeholder="Enter your phone number"
-                  className="mt-1"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Email Address</label>
-                <input
-                  type="email"
-                  value={user?.email || ''}
-                  disabled
-                  className="mt-1 bg-gray-50"
-                />
-                <p className="mt-2 text-sm text-gray-500">
-                  This is your sign up email address and cannot be changed.
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Address</label>
-                <textarea
-                  value={userFormData.address || ''}
-                  onChange={e => setUserFormData(prev => ({ ...prev, address: e.target.value }))}
-                  rows={3}
-                  placeholder="Enter your address"
-                  className="mt-1"
-                />
-              </div>
-
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full sm:w-auto px-6 py-3 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50"
-                >
-                  {loading ? 'Saving...' : 'Continue'}
-                </button>
-              </div>
-            </form>
-          </div>
+      <div className="mx-auto max-w-2xl">
+        <div className="mb-6 text-center">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-50 text-primary-600">
+            <User className="h-6 w-6" />
+          </span>
+          <h1 className="mt-4 text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">
+            Welcome to tali! Let&apos;s set up your profile
+          </h1>
+          <p className="mt-1 text-sm text-gray-500">This takes less than a minute.</p>
         </div>
+        <Card>
+          <form onSubmit={handleUserProfileSubmit} className="space-y-5">
+            {profileFields()}
+            <div className="flex justify-end border-t border-gray-100 pt-5">
+              <Button type="submit" loading={loading} iconRight={ArrowRight} className="w-full sm:w-auto">
+                {loading ? 'Saving…' : 'Continue'}
+              </Button>
+            </div>
+          </form>
+        </Card>
       </div>
     );
   }
 
+  const modules = [
+    { id: 'profile' as const, label: 'User profile', description: 'Your personal details', icon: User },
+    { id: 'business' as const, label: 'Business profile', description: 'Name, currency, logo', icon: Building2 },
+  ];
+
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="space-y-5 sm:space-y-6">
+      <PageHeader title="Settings" description="Manage your personal details and business profile." />
+
       {/* Mobile Tabs */}
-      <div className="sm:hidden mb-6">
-        <div className="bg-gray-100 rounded-lg p-1">
-          <div className="grid grid-cols-2 gap-1">
-            <button
-              onClick={() => setActiveModule('profile')}
-              className={`py-2 text-sm font-medium rounded-md ${
-                activeModule === 'profile'
-                  ? 'bg-white text-primary-600 shadow'
-                  : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              User Profile
-            </button>
-            <button
-              onClick={() => setActiveModule('business')}
-              className={`py-2 text-sm font-medium rounded-md ${
-                activeModule === 'business'
-                  ? 'bg-white text-primary-600 shadow'
-                  : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              Business Profile
-            </button>
-          </div>
-        </div>
-      </div>
+      <SegmentedControl
+        className="grid w-full grid-cols-2 sm:hidden"
+        value={activeModule}
+        onChange={(v) => setActiveModule(v)}
+        options={modules.map(m => ({ value: m.id, label: m.label }))}
+      />
 
       <div className="flex gap-6">
         {/* Desktop Sidebar Navigation */}
-        <div className="hidden sm:block w-64 shrink-0">
-          <div className="bg-white rounded-lg shadow-sm p-4 sticky top-24">
-            <h2 className="text-lg font-semibold text-gray-900 px-2 mb-4">Settings</h2>
-            <nav className="space-y-1">
-              <button
-                onClick={() => setActiveModule('profile')}
-                className={`w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
-                  activeModule === 'profile'
-                    ? 'bg-primary-50 text-primary-700'
-                    : 'text-gray-700 hover:bg-gray-50'
-                }`}
-              >
-                <User className="h-5 w-5" />
-                User Profile
-              </button>
-              <button
-                onClick={() => setActiveModule('business')}
-                className={`w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
-                  activeModule === 'business'
-                    ? 'bg-primary-50 text-primary-700'
-                    : 'text-gray-700 hover:bg-gray-50'
-                }`}
-              >
-                <Building2 className="h-5 w-5" />
-                Business Profile
-              </button>
-            </nav>
-          </div>
+        <div className="hidden w-64 shrink-0 sm:block">
+          <nav className="sticky top-24 space-y-1 rounded-2xl border border-gray-100 bg-white p-2 shadow-card">
+            {modules.map(m => {
+              const active = activeModule === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setActiveModule(m.id)}
+                  className={`flex h-auto w-full items-center justify-start gap-3 rounded-xl px-3 py-2.5 text-left shadow-none ${
+                    active ? 'bg-primary-50 text-primary-700' : 'text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  <m.icon className={`h-5 w-5 ${active ? 'text-primary-600' : 'text-gray-400'}`} />
+                  <span>
+                    <span className="block text-sm font-medium">{m.label}</span>
+                    <span className="block text-xs font-normal text-gray-500">{m.description}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
         </div>
 
         {/* Main Content */}
-        <div className="flex-1">
-          {/* Alert Messages */}
-          <div className="space-y-4 mb-6">
-            {error && (
-              <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg">
-                {error}
-              </div>
-            )}
+        <div className="min-w-0 flex-1 space-y-4">
+          {error && (
+            <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              {error}
+            </div>
+          )}
 
-            {success && (
-              <div className="bg-green-50 border border-green-200 text-green-600 px-4 py-3 rounded-lg">
-                Settings updated successfully!
-              </div>
-            )}
-          </div>
+          {success && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+              <CheckCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              Settings updated successfully!
+            </div>
+          )}
 
-          {/* Module Content */}
-          <div className="bg-white rounded-lg shadow-sm">
-            {/* Module Header */}
-            <div className="px-4 py-4 sm:px-6 border-b">
-              <h2 className="text-lg font-medium text-gray-900">
-                {activeModule === 'profile' ? 'User Profile' : 'Business Profile'}
-              </h2>
+          <Card padded={false}>
+            <div className="border-b border-gray-100 px-5 py-4 sm:px-6">
+              <CardHeader
+                title={activeModule === 'profile' ? 'User profile' : 'Business profile'}
+                description={
+                  activeModule === 'profile'
+                    ? 'How we contact you about your account.'
+                    : 'Shown on your receipts, invoices and online shop.'
+                }
+              />
             </div>
 
-            {/* Module Content */}
-            <div className="p-4 sm:p-6">
+            <div className="p-5 sm:p-6">
               {activeModule === 'profile' ? (
-                <form onSubmit={handleUserProfileSubmit} className="space-y-4 sm:space-y-6">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700">First Name</label>
-                      <input
-                        type="text"
-                        value={userFormData.first_name || ''}
-                        onChange={e => setUserFormData(prev => ({ ...prev, first_name: e.target.value }))}
-                        placeholder="Enter your first name"
-                        className="mt-1"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700">Last Name</label>
-                      <input
-                        type="text"
-                        value={userFormData.last_name || ''}
-                        onChange={e => setUserFormData(prev => ({ ...prev, last_name: e.target.value }))}
-                        placeholder="Enter your last name"
-                        className="mt-1"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">Phone Number <span className="text-red-500">*</span></label>
-                    <input
-                      type="tel"
-                      required
-                      value={userFormData.phone || ''}
-                      onChange={e => setUserFormData(prev => ({ ...prev, phone: e.target.value }))}
-                      placeholder="Enter your phone number"
-                      className="mt-1"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">Email Address</label>
-                    <input
-                      type="email"
-                      value={user?.email || ''}
-                      disabled
-                      className="mt-1 bg-gray-50"
-                    />
-                    <p className="mt-2 text-sm text-gray-500">
-                      This is your sign up email address and cannot be changed.
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">Address</label>
-                    <textarea
-                      value={userFormData.address || ''}
-                      onChange={e => setUserFormData(prev => ({ ...prev, address: e.target.value }))}
-                      rows={3}
-                      placeholder="Enter your address"
-                      className="mt-1"
-                    />
-                  </div>
-
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full sm:w-auto px-6 py-3 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50"
-                    >
-                      {loading ? 'Saving...' : 'Save Changes'}
-                    </button>
+                <form onSubmit={handleUserProfileSubmit} className="space-y-5">
+                  {profileFields()}
+                  <div className="flex justify-end border-t border-gray-100 pt-5">
+                    <Button type="submit" loading={loading} className="w-full sm:w-auto">
+                      {loading ? 'Saving…' : 'Save changes'}
+                    </Button>
                   </div>
                 </form>
               ) : (
-                <form onSubmit={handleBusinessProfileSubmit} className="space-y-4 sm:space-y-6">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">Business Name</label>
+                <form onSubmit={handleBusinessProfileSubmit} className="space-y-5">
+                  {/* Logo */}
+                  <div className="flex flex-col gap-4 rounded-xl border border-gray-100 bg-gray-50/60 p-4 sm:flex-row sm:items-center">
+                    <div className="relative">
+                      {businessFormData.logo_url ? (
+                        <img
+                          src={businessFormData.logo_url}
+                          alt="Business logo"
+                          className="h-16 w-16 rounded-2xl bg-white object-cover ring-1 ring-gray-200"
+                        />
+                      ) : (
+                        <Avatar name={businessFormData.name || 'Business'} size="lg" className="h-16 w-16 rounded-2xl text-lg" />
+                      )}
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-gray-900">Business logo</p>
+                      <p className="text-xs text-gray-500">PNG, JPG or GIF, up to 3MB.</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <label className={buttonClass('secondary', 'md', 'mb-0 cursor-pointer')}>
+                        <Upload className="h-[18px] w-[18px]" />
+                        {logoLoading ? 'Uploading…' : businessFormData.logo_url ? 'Replace' : 'Upload'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleFileUpload}
+                          className="hidden"
+                          disabled={logoLoading}
+                        />
+                      </label>
+                      {businessFormData.logo_url && (
+                        <IconButton
+                          icon={Trash2}
+                          label="Remove logo"
+                          tone="danger"
+                          bordered
+                          onClick={handleDeleteLogo}
+                          disabled={logoLoading}
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  <Field label="Business name" required>
                     <input
                       type="text"
                       required
                       value={businessFormData.name}
                       onChange={e => setBusinessFormData(prev => ({ ...prev, name: e.target.value }))}
                       placeholder="Enter your business name"
-                      className="mt-1"
                     />
-                  </div>
+                  </Field>
 
-                  <div className="relative">
-                    <label className="block text-sm font-medium text-gray-700">
-                      Country <span className="text-red-500">*</span>
-                    </label>
-                    <div className="search-input-wrapper">
-                      <div className="search-icon">
-                        <Search className="h-5 w-5" />
-                      </div>
-                      <input
-                        type="text"
-                        value={countrySearch}
-                        onChange={e => {
-                          setCountrySearch(e.target.value);
-                          setShowCountryDropdown(true);
-                        }}
-                        onFocus={() => setShowCountryDropdown(true)}
-                        onBlur={() => setTimeout(() => setShowCountryDropdown(false), 200)}
-                        placeholder="Search countries..."
-                        className="mt-1 pl-10"
-                      />
-                    </div>
-                    {showCountryDropdown && (
-                      <div className="absolute z-10 w-full mt-1 bg-white rounded-lg shadow-lg border border-gray-200 max-h-64 overflow-y-auto">
-                        {filteredCountries.map(country => (
-                          <button
-                            key={country.code}
-                            type="button"
-                            onClick={() => {
-                              setBusinessFormData(prev => ({
-                                ...prev,
-                                country: country.code,
-                                preferred_currency: country.currency
-                              }));
-                              setCountrySearch(country.name);
-                              setShowCountryDropdown(false);
-                              
-                              const currency = CURRENCIES[country.currency as keyof typeof CURRENCIES];
-                              if (currency) {
-                                setCurrencySearch(`${country.currency} - ${currency[1]}`);
-                              }
-                            }}
-                            className="w-full text-left px-4 py-2 text-sm hover:bg-gray-50"
-                          >
-                            {country.name}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {selectedCountry && (
-                      <div className="mt-2 text-sm text-gray-500">
-                        Selected: {selectedCountry.name}
-                      </div>
-                    )}
-                  </div>
+                  <div className="form-grid">
+                    <div className="relative">
+                      <Field label="Country" required hint={selectedCountry ? `Selected: ${selectedCountry.name}` : undefined}>
+                        <Input
+                          icon={Search}
+                          type="text"
+                          value={countrySearch}
+                          onChange={e => {
+                            setCountrySearch(e.target.value);
+                            setShowCountryDropdown(true);
+                          }}
+                          onFocus={() => setShowCountryDropdown(true)}
+                          onBlur={() => setTimeout(() => setShowCountryDropdown(false), 200)}
+                          placeholder="Search countries…"
+                        />
+                      </Field>
+                      {showCountryDropdown && (
+                        <div className="search-dropdown top-[4.5rem]">
+                          {filteredCountries.map(country => (
+                            <button
+                              key={country.code}
+                              type="button"
+                              onClick={() => {
+                                setBusinessFormData(prev => ({
+                                  ...prev,
+                                  country: country.code,
+                                  preferred_currency: country.currency
+                                }));
+                                setCountrySearch(country.name);
+                                setShowCountryDropdown(false);
 
-                  <div className="relative">
-                    <label className="block text-sm font-medium text-gray-700">
-                      Preferred Currency <span className="text-red-500">*</span>
-                    </label>
-                    <div className="search-input-wrapper">
-                      <div className="search-icon">
-                        <Search className="h-5 w-5" />
-                      </div>
-                      <input
-                        type="text"
-                        value={currencySearch}
-                        onChange={e => {
-                          setCurrencySearch(e.target.value);
-                          setShowCurrencyDropdown(true);
-                        }}
-                        onFocus={() => setShowCurrencyDropdown(true)}
-                        onBlur={() => setTimeout(() => setShowCurrencyDropdown(false), 200)}
-                        placeholder="Search currencies..."
-                        className="mt-1 pl-10"
-                      />
-                    </div>
-                    {showCurrencyDropdown && (
-                      <div className="absolute z-10 w-full mt-1 bg-white rounded-lg shadow-lg border border-gray-200 max-h-64 overflow-y-auto">
-                        {filteredCurrencies.map(([code, [_, name]]) => (
-                          <button
-                            key={code}
-                            type="button"
-                            onClick={() => {
-                              setBusinessFormData(prev => ({ ...prev, preferred_currency: code }));
-                              setCurrencySearch(`${code} - ${name}`);
-                              setShowCurrencyDropdown(false);
-                            }}
-                            className="w-full text-left px-4 py-2 text-sm hover:bg-gray-50"
-                          >
-                            {code} - {name}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {selectedCurrency && (
-                      <div className="mt-2 text-sm text-gray-500">
-                        Selected: {businessFormData.preferred_currency} - {selectedCurrency[1]}
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">Business Logo</label>
-                    <div className="mt-1 flex items-center gap-4">
-                      {businessFormData.logo_url && (
-                        <div className="relative group">
-                          <img
-                            src={businessFormData.logo_url}
-                            alt="Business logo"
-                            className="h-16 w-16 rounded-full object-cover bg-gray-100"
-                          />
-                          <button
-                            type="button"
-                            onClick={handleDeleteLogo}
-                            disabled={logoLoading}
-                            className="absolute -top-2 -right-2 p-1 bg-red-100 text-red-600 rounded-full opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-200"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                                const currency = CURRENCIES[country.currency as keyof typeof CURRENCIES];
+                                if (currency) {
+                                  setCurrencySearch(`${country.currency} - ${currency[1]}`);
+                                }
+                              }}
+                              className="search-dropdown-item"
+                            >
+                              {country.name}
+                            </button>
+                          ))}
                         </div>
                       )}
-                      <div className="flex flex-col gap-2">
-                        <label 
-                          className="cursor-pointer inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <Upload className="h-4 w-4 mr-2" />
-                          {logoLoading ? 'Uploading...' : 'Upload Logo'}
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={handleFileUpload}
-                            className="hidden"
-                            disabled={logoLoading}
-                          />
-                        </label>
-                        <p className="text-xs text-gray-500">
-                          Max file size: 3MB. Supported formats: PNG, JPG, GIF
-                        </p>
-                      </div>
+                    </div>
+
+                    <div className="relative">
+                      <Field
+                        label="Preferred currency"
+                        required
+                        hint={selectedCurrency ? `Selected: ${businessFormData.preferred_currency} - ${selectedCurrency[1]}` : undefined}
+                      >
+                        <Input
+                          icon={Search}
+                          type="text"
+                          value={currencySearch}
+                          onChange={e => {
+                            setCurrencySearch(e.target.value);
+                            setShowCurrencyDropdown(true);
+                          }}
+                          onFocus={() => setShowCurrencyDropdown(true)}
+                          onBlur={() => setTimeout(() => setShowCurrencyDropdown(false), 200)}
+                          placeholder="Search currencies…"
+                        />
+                      </Field>
+                      {showCurrencyDropdown && (
+                        <div className="search-dropdown top-[4.5rem]">
+                          {filteredCurrencies.map(([code, [_, name]]) => (
+                            <button
+                              key={code}
+                              type="button"
+                              onClick={() => {
+                                setBusinessFormData(prev => ({ ...prev, preferred_currency: code }));
+                                setCurrencySearch(`${code} - ${name}`);
+                                setShowCurrencyDropdown(false);
+                              }}
+                              className="search-dropdown-item"
+                            >
+                              <span className="font-medium text-gray-900">{code}</span>
+                              <span className="ml-2 text-gray-500">{name}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">Business Address</label>
+                  <Field label="Business address">
                     <textarea
                       value={businessFormData.address}
                       onChange={e => setBusinessFormData(prev => ({ ...prev, address: e.target.value }))}
                       rows={3}
                       placeholder="Enter your business address"
-                      className="mt-1"
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full sm:w-auto px-6 py-3 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50"
-                    >
-                      {loading ? 'Saving...' : 'Save Changes'}
-                    </button>
+                  <div className="flex justify-end border-t border-gray-100 pt-5">
+                    <Button type="submit" loading={loading} className="w-full sm:w-auto">
+                      {loading ? 'Saving…' : 'Save changes'}
+                    </Button>
                   </div>
                 </form>
               )}
             </div>
-          </div>
+          </Card>
         </div>
       </div>
     </div>
