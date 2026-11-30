@@ -40,3 +40,9 @@ export function formatCompact(value: number): string {
 export function ilikeContains(term: string): string {
   return `%${term.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
+
+// Quote a value for use inside a PostgREST or() filter (handles commas,
+// parentheses and quotes in user input).
+export function quotePostgrestValue(value: string): string {
+  return `"${value.replace(/[\\"]/g, (c) => `\\${c}`)}"`;
+}

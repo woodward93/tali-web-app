@@ -21,7 +21,7 @@ import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { TransactionForm } from '../components/TransactionForm';
-import { formatMoney, ilikeContains } from '../lib/format';
+import { formatMoney, ilikeContains, quotePostgrestValue } from '../lib/format';
 import { DataTable } from '../components/DataTable';
 import { FilterBar } from '../components/FilterBar';
 import { useFilters } from '../lib/hooks/useFilters';
@@ -167,48 +167,72 @@ export function Transactions() {
       setLoading(true);
 
       const searchTerm = search.trim();
+      const pattern = searchTerm ? ilikeContains(searchTerm) : '';
 
-      // Inner join while searching so only transactions whose contact matches
-      // are returned (a plain join just blanks the contact on other rows).
-      let query = supabase
-        .from('transactions')
-        .select(searchTerm ? `*, contact:contacts!inner(name)` : `*, contact:contacts(name)`, {
-          count: 'exact',
-        })
-        .eq('business_id', businessProfile.id);
-
-      if (filters.type) {
-        query = query.eq('type', filters.type);
-      }
-      if (filters.payment_status) {
-        query = query.eq('payment_status', filters.payment_status);
-      }
-      if (filters.payment_method) {
-        query = query.eq('payment_method', filters.payment_method);
-      }
-      const dateBounds = getDateQueryBounds(filters.date_range);
-      if (dateBounds?.from) {
-        query = query.gte('date', dateBounds.from);
-      }
-      if (dateBounds?.to) {
-        query = query.lt('date', dateBounds.to);
-      }
-
+      // Search matches the contact name OR any item name. PostgREST can't OR a
+      // joined table's column with the row's own columns, so contacts whose
+      // name matches are looked up first and then matched by contact_id.
+      let contactIds: string[] = [];
       if (searchTerm) {
-        query = query.ilike('contact.name', ilikeContains(searchTerm));
+        const { data: matchingContacts, error: contactsError } = await supabase
+          .from('contacts')
+          .select('id')
+          .eq('business_id', businessProfile.id)
+          .ilike('name', pattern);
+        if (contactsError) throw contactsError;
+        contactIds = (matchingContacts || []).map((c: { id: string }) => c.id);
       }
 
-      if (sortBy) {
-        query = query.order(sortBy, { ascending: sortDirection === 'asc' });
-      } else {
-        query = query.order('date', { ascending: false });
+      const runQuery = async (searchItems: boolean) => {
+        let query = supabase
+          .from('transactions')
+          .select(`*, contact:contacts(name)`, { count: 'exact' })
+          .eq('business_id', businessProfile.id);
+
+        if (searchTerm) {
+          const conditions: string[] = [];
+          // `item_names` is a generated column (see the transaction_item_search migration)
+          if (searchItems) conditions.push(`item_names.ilike.${quotePostgrestValue(pattern)}`);
+          if (contactIds.length) conditions.push(`contact_id.in.(${contactIds.join(',')})`);
+          if (conditions.length === 0) return { data: [], error: null, count: 0 };
+          query = query.or(conditions.join(','));
+        }
+
+        if (filters.type) {
+          query = query.eq('type', filters.type);
+        }
+        if (filters.payment_status) {
+          query = query.eq('payment_status', filters.payment_status);
+        }
+        if (filters.payment_method) {
+          query = query.eq('payment_method', filters.payment_method);
+        }
+        const dateBounds = getDateQueryBounds(filters.date_range);
+        if (dateBounds?.from) {
+          query = query.gte('date', dateBounds.from);
+        }
+        if (dateBounds?.to) {
+          query = query.lt('date', dateBounds.to);
+        }
+
+        if (sortBy) {
+          query = query.order(sortBy, { ascending: sortDirection === 'asc' });
+        } else {
+          query = query.order('date', { ascending: false });
+        }
+
+        const from = (page - 1) * perPage;
+        return query.range(from, from + perPage - 1);
+      };
+
+      let { data, error, count } = await runQuery(true);
+
+      // If the item-search column hasn't been added to the database yet
+      // (migration not applied), fall back to searching contacts only.
+      if (error && searchTerm && /item_names/.test(`${error.message} ${error.details ?? ''}`)) {
+        console.warn('item_names column missing; searching by contact only. Apply the transaction_item_search migration.');
+        ({ data, error, count } = await runQuery(false));
       }
-
-      const from = (page - 1) * perPage;
-      const to = from + perPage - 1;
-      query = query.range(from, to);
-
-      const { data, error, count } = await query;
 
       if (error) throw error;
       setTransactions(data || []);
@@ -468,7 +492,7 @@ export function Transactions() {
           <Button variant="secondary" icon={Wallet} onClick={() => handleNewTransaction('expense')}>New expense</Button>
         </div>
         <div className="flex gap-2">
-          <SearchInput value={search} onChange={setSearch} placeholder="Search by contact…" className="flex-1" />
+          <SearchInput value={search} onChange={setSearch} placeholder="Search by contact or item…" className="flex-1" />
           <Button variant="secondary" icon={Filter} onClick={() => setShowFilters(true)} className="relative shrink-0 px-3">
             {activeFilterCount > 0 && (
               <span className="absolute -right-1 -top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-semibold text-white">
@@ -539,7 +563,7 @@ export function Transactions() {
           onPerPageChange={setPerPage}
           onSearchChange={setSearch}
           onSort={setSort}
-          searchPlaceholder="Search by contact…"
+          searchPlaceholder="Search by contact or item…"
           loading={loading}
           emptyTitle="No transactions found"
           emptyDescription="Record a sale or expense, or adjust your filters."
