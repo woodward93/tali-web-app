@@ -21,7 +21,7 @@ import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { TransactionForm } from '../components/TransactionForm';
-import { formatMoney, ilikeContains, quotePostgrestValue } from '../lib/format';
+import { formatMoney, ilikeContains } from '../lib/format';
 import { DataTable } from '../components/DataTable';
 import { FilterBar } from '../components/FilterBar';
 import { useFilters } from '../lib/hooks/useFilters';
@@ -86,9 +86,7 @@ export function Transactions() {
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [businessProfile, setBusinessProfile] = useState<{ id: string; preferred_currency: string } | null>(null);
   const [exporting, setExporting] = useState(false);
-  const [showExportMenu, setShowExportMenu] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const [showMobileExportMenu, setShowMobileExportMenu] = useState(false);
 
   const {
     state: { page, perPage, search, filters, sortBy, sortDirection },
@@ -126,19 +124,6 @@ export function Transactions() {
     }
   }, [businessProfile, page, perPage, search, filters, sortBy, sortDirection]);
 
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as HTMLElement;
-      if (!target.closest('.export-menu')) {
-        setShowExportMenu(false);
-        setShowMobileExportMenu(false);
-      }
-    };
-
-    document.addEventListener('click', handleClickOutside);
-    return () => document.removeEventListener('click', handleClickOutside);
-  }, []);
-
   const loadBusinessProfile = async () => {
     try {
       const { data: businesses, error: businessError } = await supabase
@@ -167,70 +152,70 @@ export function Transactions() {
       setLoading(true);
 
       const searchTerm = search.trim();
-      const pattern = searchTerm ? ilikeContains(searchTerm) : '';
 
-      // Search matches the contact name OR any item name. PostgREST can't OR a
-      // joined table's column with the row's own columns, so contacts whose
-      // name matches are looked up first and then matched by contact_id.
-      let contactIds: string[] = [];
-      if (searchTerm) {
-        const { data: matchingContacts, error: contactsError } = await supabase
-          .from('contacts')
-          .select('id')
-          .eq('business_id', businessProfile.id)
-          .ilike('name', pattern);
-        if (contactsError) throw contactsError;
-        contactIds = (matchingContacts || []).map((c: { id: string }) => c.id);
-      }
+      const columns = `*, contact:contacts(name)`;
 
-      const runQuery = async (searchItems: boolean) => {
-        let query = supabase
-          .from('transactions')
-          .select(`*, contact:contacts(name)`, { count: 'exact' })
-          .eq('business_id', businessProfile.id);
-
-        if (searchTerm) {
-          const conditions: string[] = [];
-          // `item_names` is a generated column (see the transaction_item_search migration)
-          if (searchItems) conditions.push(`item_names.ilike.${quotePostgrestValue(pattern)}`);
-          if (contactIds.length) conditions.push(`contact_id.in.(${contactIds.join(',')})`);
-          if (conditions.length === 0) return { data: [], error: null, count: 0 };
-          query = query.or(conditions.join(','));
-        }
-
-        if (filters.type) {
-          query = query.eq('type', filters.type);
-        }
-        if (filters.payment_status) {
-          query = query.eq('payment_status', filters.payment_status);
-        }
-        if (filters.payment_method) {
-          query = query.eq('payment_method', filters.payment_method);
-        }
+      // Applies the page's filters to either query shape below.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const withFilters = <Q extends { eq: any; gte: any; lt: any }>(query: Q): Q => {
+        let q = query.eq('business_id', businessProfile.id);
+        if (filters.type) q = q.eq('type', filters.type);
+        if (filters.payment_status) q = q.eq('payment_status', filters.payment_status);
+        if (filters.payment_method) q = q.eq('payment_method', filters.payment_method);
         const dateBounds = getDateQueryBounds(filters.date_range);
-        if (dateBounds?.from) {
-          query = query.gte('date', dateBounds.from);
-        }
-        if (dateBounds?.to) {
-          query = query.lt('date', dateBounds.to);
+        if (dateBounds?.from) q = q.gte('date', dateBounds.from);
+        if (dateBounds?.to) q = q.lt('date', dateBounds.to);
+        return q;
+      };
+
+      const from = (page - 1) * perPage;
+      const to = from + perPage - 1;
+      const sortColumn = (sortBy as string) || 'date';
+      const ascending = sortBy ? sortDirection === 'asc' : false;
+
+      const runQuery = async (useSearchFunction: boolean) => {
+        if (searchTerm && useSearchFunction) {
+          // Rows come from the `search_transactions` database function, which
+          // matches the contact name or any item name in the existing `items`
+          // JSON; filters, contact embedding, sorting and paging apply on top.
+          return withFilters(
+            supabase.rpc('search_transactions', { search_term: searchTerm }, { count: 'exact' })
+          )
+            .select(columns)
+            .order(sortColumn, { ascending })
+            .range(from, to);
         }
 
-        if (sortBy) {
-          query = query.order(sortBy, { ascending: sortDirection === 'asc' });
-        } else {
-          query = query.order('date', { ascending: false });
+        let query = withFilters(
+          supabase.from('transactions').select(columns, { count: 'exact' })
+        );
+
+        // Fallback when the search function isn't deployed: contact name only
+        if (searchTerm) {
+          const { data: matchingContacts, error: contactsError } = await supabase
+            .from('contacts')
+            .select('id')
+            .eq('business_id', businessProfile.id)
+            .ilike('name', ilikeContains(searchTerm));
+          if (contactsError) throw contactsError;
+          const ids = (matchingContacts || []).map((c: { id: string }) => c.id);
+          if (ids.length === 0) return { data: [], error: null, count: 0 };
+          query = query.in('contact_id', ids);
         }
 
-        const from = (page - 1) * perPage;
-        return query.range(from, from + perPage - 1);
+        return query.order(sortColumn, { ascending }).range(from, to);
       };
 
       let { data, error, count } = await runQuery(true);
 
-      // If the item-search column hasn't been added to the database yet
-      // (migration not applied), fall back to searching contacts only.
-      if (error && searchTerm && /item_names/.test(`${error.message} ${error.details ?? ''}`)) {
-        console.warn('item_names column missing; searching by contact only. Apply the transaction_item_search migration.');
+      // If the search_transactions migration hasn't been applied yet, fall back
+      // to contact-only search instead of failing.
+      if (
+        error &&
+        searchTerm &&
+        (error.code === 'PGRST202' || /search_transactions/.test(`${error.message} ${error.details ?? ''}`))
+      ) {
+        console.warn('search_transactions function missing; searching by contact only. Apply the search_transactions migration.');
         ({ data, error, count } = await runQuery(false));
       }
 
@@ -298,8 +283,6 @@ export function Transactions() {
 
     try {
       setExporting(true);
-      setShowExportMenu(false);
-      setShowMobileExportMenu(false);
 
       const { data, error } = await supabase
         .from('transactions')
