@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import { Plus } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Package, Plus, Search, X } from './ui/icons';
+import { Button, EmptyState, Field, IconButton, Input, Modal } from './ui';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
-import { formatCurrency } from '../lib/format';
+import { currencyCode, formatCurrency, formatMoney } from '../lib/format';
 import { InventoryForm } from './InventoryForm';
 import type { 
   TransactionType, 
@@ -73,6 +74,7 @@ export function TransactionForm({ type, onClose, onSuccess, editTransaction, ini
   });
   const [showNewContactForm, setShowNewContactForm] = useState(false);
   const [showNewItemForm, setShowNewItemForm] = useState(false);
+  const [itemQuery, setItemQuery] = useState('');
   const [discount, setDiscount] = useState<string>('0');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(initialData?.payment_method || 'cash');
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>(initialData?.payment_status || 'paid');
@@ -405,22 +407,54 @@ export function TransactionForm({ type, onClose, onSuccess, editTransaction, ini
     }
   };
 
+  const currency = businessProfile?.preferred_currency;
+  const visibleItems = inventoryItems.filter(item =>
+    !itemQuery.trim() || item.name.toLowerCase().includes(itemQuery.trim().toLowerCase())
+  );
+
+  const StepHeader = ({ current }: { current: 1 | 2 }) => (
+    <div className="mb-5 flex items-center gap-3 text-xs font-medium">
+      {[
+        { n: 1, label: 'Select items' },
+        { n: 2, label: 'Payment & details' },
+      ].map((s, i) => (
+        <React.Fragment key={s.n}>
+          {i > 0 && <span className="h-px w-6 bg-gray-200 sm:w-10" />}
+          <span className={`flex items-center gap-2 ${current >= s.n ? 'text-primary-700' : 'text-gray-400'}`}>
+            <span
+              className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold ${
+                current > s.n
+                  ? 'bg-primary-600 text-white'
+                  : current === s.n
+                  ? 'bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-200'
+                  : 'bg-gray-100 text-gray-500'
+              }`}
+            >
+              {current > s.n ? <Check className="h-3.5 w-3.5" stroke={2.5} /> : s.n}
+            </span>
+            {s.label}
+          </span>
+        </React.Fragment>
+      ))}
+    </div>
+  );
+
   if (stockError) {
     return (
-      <div className="p-6 space-y-6">
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-          <h3 className="text-lg font-medium text-red-800 mb-2">Insufficient Stock</h3>
-          <p className="text-red-700 mb-4">
-            Cannot {type === 'sale' ? 'sell' : 'add'} {stockError.requested} units of "{stockError.itemName}". 
-            Only {stockError.available} units available in stock.
-          </p>
-          <div className="flex gap-3">
-            <button
-              onClick={() => setStockError(null)}
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
-            >
-              Go Back
-            </button>
+      <div className="space-y-6">
+        <div className="flex items-start gap-3 rounded-2xl border border-red-100 bg-red-50 p-4">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-red-600 ring-1 ring-red-100">
+            <AlertTriangle className="h-5 w-5" />
+          </span>
+          <div>
+            <h3 className="text-sm font-semibold text-red-900">Insufficient stock</h3>
+            <p className="mt-1 text-sm text-red-800">
+              Cannot {type === 'sale' ? 'sell' : 'add'} {stockError.requested} units of "{stockError.itemName}".
+              Only {stockError.available} units available in stock.
+            </p>
+            <Button variant="secondary" size="sm" className="mt-3" icon={ArrowLeft} onClick={() => setStockError(null)}>
+              Go back
+            </Button>
           </div>
         </div>
       </div>
@@ -429,150 +463,123 @@ export function TransactionForm({ type, onClose, onSuccess, editTransaction, ini
 
   if (step === 'select_items') {
     return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h3 className="form-section">
-            Select Items for {type === 'sale' ? 'Sale' : 'Expense'}
-          </h3>
-          <button
-            onClick={() => setShowNewItemForm(true)}
-            className="primary"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Add New Item
-          </button>
-        </div>
-
-        <div className="max-h-[60vh] overflow-y-auto pr-2">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {inventoryItems.map(item => (
-              <div
-                key={item.id}
-                onClick={() => handleItemSelect(item)}
-                className={`p-4 border rounded-lg cursor-pointer transition-colors duration-200 ${
-                  selectedItems.some(i => i.id === item.id)
-                    ? 'border-primary-500 bg-primary-50'
-                    : 'border-gray-200 hover:border-gray-300'
-                }`}
-              >
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h4 className="font-medium text-gray-900">{item.name}</h4>
-                    {item.type === 'product' && (
-                      <p className="text-sm text-gray-500">
-                        Available: {item.quantity}
-                      </p>
-                    )}
-                  </div>
-                  <p className="font-medium text-gray-900">
-                    {formatCurrency(item.selling_price, businessProfile?.preferred_currency)}
-                  </p>
-                </div>
-              </div>
-            ))}
+      <div>
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <div>
+            <h3 className="text-lg font-semibold text-gray-900">
+              {editTransaction ? 'Edit' : 'New'} {type === 'sale' ? 'sale' : 'expense'}
+            </h3>
+            <p className="mt-0.5 text-sm text-gray-500">Choose the products or services involved.</p>
           </div>
+          <IconButton icon={X} label="Close" size="sm" onClick={onClose} />
+        </div>
+        <StepHeader current={1} />
+
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input
+            icon={Search}
+            type="search"
+            value={itemQuery}
+            onChange={(e) => setItemQuery(e.target.value)}
+            placeholder="Search items…"
+            className="h-10 py-0"
+          />
+          <Button variant="secondary" icon={Plus} onClick={() => setShowNewItemForm(true)} className="shrink-0">
+            New item
+          </Button>
         </div>
 
-        <div className="form-footer">
-          <button
-            type="button"
-            onClick={onClose}
-            className="secondary"
-          >
-            Cancel
-          </button>
-          {selectedItems.length > 0 && (
-            <button
-              onClick={() => setStep('transaction_details')}
-              className="primary"
-            >
-              Continue ({selectedItems.length} items)
-            </button>
+        <div className="scrollbar-thin -mx-1 mt-4 max-h-[50vh] overflow-y-auto px-1 pb-1">
+          {visibleItems.length === 0 ? (
+            <EmptyState
+              icon={Package}
+              title={inventoryItems.length === 0 ? 'No items yet' : 'No matching items'}
+              description={inventoryItems.length === 0 ? 'Add a product or service to get started.' : 'Try a different search term.'}
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {visibleItems.map(item => {
+                const selected = selectedItems.some(i => i.id === item.id);
+                const out = item.type === 'product' && item.quantity <= 0;
+                return (
+                  <button
+                    type="button"
+                    key={item.id}
+                    onClick={() => handleItemSelect(item)}
+                    aria-pressed={selected}
+                    className={`flex h-auto w-full items-start justify-start gap-3 rounded-xl border p-3.5 text-left font-normal shadow-none transition-all ${
+                      selected
+                        ? 'border-primary-500 bg-primary-50/60 ring-4 ring-primary-500/10'
+                        : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/60'
+                    }`}
+                  >
+                    <span
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                        selected ? 'border-primary-600 bg-primary-600 text-white' : 'border-gray-300 bg-white'
+                      }`}
+                    >
+                      {selected && <Check className="h-3.5 w-3.5" stroke={2.5} />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-gray-900">{item.name}</span>
+                      <span className={`block text-xs ${out ? 'text-red-600' : 'text-gray-500'}`}>
+                        {item.type === 'product' ? (out ? 'Out of stock' : `${item.quantity} in stock`) : 'Service'}
+                      </span>
+                    </span>
+                    <span className="tabular shrink-0 text-sm font-semibold text-gray-900">
+                      {formatMoney(item.selling_price, currency)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
 
-        {/* New Item Form Modal */}
-        {showNewItemForm && (
-          <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
-              <InventoryForm
-                onClose={() => setShowNewItemForm(false)}
-                onSuccess={handleNewItemSuccess}
-              />
-            </div>
+        <div className="mt-5 flex flex-col-reverse gap-2 border-t border-gray-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-center text-sm text-gray-500 sm:text-left">
+            {selectedItems.length} item{selectedItems.length === 1 ? '' : 's'} selected
+          </p>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button
+              onClick={() => setStep('transaction_details')}
+              disabled={selectedItems.length === 0}
+              iconRight={ArrowRight}
+            >
+              Continue
+            </Button>
           </div>
-        )}
+        </div>
+
+        <Modal open={showNewItemForm} onClose={() => setShowNewItemForm(false)} size="lg">
+          <InventoryForm
+            onClose={() => setShowNewItemForm(false)}
+            onSuccess={handleNewItemSuccess}
+          />
+        </Modal>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div>
-        <div className="flex items-center justify-between">
-          <h3 className="form-section">
-            {type === 'sale' ? 'New Sale' : 'New Expense'}
+    <form onSubmit={handleSubmit}>
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <div>
+          <h3 className="text-lg font-semibold text-gray-900">
+            {editTransaction ? 'Edit' : 'New'} {type === 'sale' ? 'sale' : 'expense'}
           </h3>
-          <button
-            type="button"
-            onClick={() => setStep('select_items')}
-            className="text-sm text-primary-600 hover:text-primary-500"
-          >
-            ← Back to items
-          </button>
+          <p className="mt-0.5 text-sm text-gray-500">Confirm quantities and payment details.</p>
         </div>
+        <IconButton icon={X} label="Close" size="sm" onClick={onClose} />
+      </div>
+      <StepHeader current={2} />
 
-        <div className="form-group">
-          <div className="form-section">
-            <h4 className="font-medium text-gray-900 mb-4">Selected Items</h4>
-            <div className="space-y-4">
-              {selectedItems.map(item => (
-                <div key={item.id} className="flex items-center gap-4">
-                  <span className="flex-1">{item.name}</span>
-                  <input
-                    type="number"
-                    min="1"
-                    value={item.quantity_selected}
-                    onChange={(e) => handleQuantityChange(item.id, e.target.value)}
-                    className="w-24"
-                  />
-                  <span className="w-32 text-right">
-                    {formatCurrency(item.subtotal, businessProfile?.preferred_currency)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="form-section">
-            <div className="flex justify-between mb-2">
-              <span>Subtotal</span>
-              <span>{formatCurrency(subtotal, businessProfile?.preferred_currency)}</span>
-            </div>
-            <div className="flex items-center gap-4 mb-2">
-              <span>Discount</span>
-              <div className="currency-input-wrapper flex-1">
-                <div className="currency-symbol">
-                  {businessProfile?.preferred_currency}
-                </div>
-                <input
-                  type="number"
-                  min="0"
-                  max={subtotal}
-                  value={discount}
-                  onChange={(e) => setDiscount(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="flex justify-between font-medium">
-              <span>Total</span>
-              <span>{formatCurrency(total, businessProfile?.preferred_currency)}</span>
-            </div>
-          </div>
-
+      <div className="grid gap-5 lg:grid-cols-5">
+        {/* Left: details */}
+        <div className="space-y-5 lg:col-span-3">
           <div className="form-grid">
-            <div>
-              <label>Transaction Date</label>
+            <Field label="Transaction date">
               <input
                 type="date"
                 value={transactionDate}
@@ -580,10 +587,9 @@ export function TransactionForm({ type, onClose, onSuccess, editTransaction, ini
                 max={new Date().toISOString().split('T')[0]}
                 required
               />
-            </div>
+            </Field>
 
-            <div>
-              <label>Payment Method</label>
+            <Field label="Payment method">
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
@@ -594,10 +600,9 @@ export function TransactionForm({ type, onClose, onSuccess, editTransaction, ini
                   </option>
                 ))}
               </select>
-            </div>
+            </Field>
 
-            <div>
-              <label>Payment Status</label>
+            <Field label="Payment status">
               <select
                 value={paymentStatus}
                 onChange={(e) => setPaymentStatus(e.target.value as PaymentStatus)}
@@ -608,15 +613,12 @@ export function TransactionForm({ type, onClose, onSuccess, editTransaction, ini
                   </option>
                 ))}
               </select>
-            </div>
+            </Field>
 
             {paymentStatus === 'partially_paid' && (
-              <div>
-                <label>Amount Paid</label>
-                <div className="currency-input-wrapper">
-                  <div className="currency-symbol">
-                    {businessProfile?.preferred_currency}
-                  </div>
+              <Field label="Amount paid">
+                <div className="currency-input-wrapper mt-0">
+                  <div className="currency-symbol">{currencyCode(currency)}</div>
                   <input
                     type="number"
                     min="0"
@@ -627,28 +629,27 @@ export function TransactionForm({ type, onClose, onSuccess, editTransaction, ini
                     required
                   />
                 </div>
-              </div>
+              </Field>
             )}
           </div>
 
-          <div className="form-section">
-            <div className="flex items-center justify-between mb-4">
-              <h4 className="font-medium text-gray-900">
-                {type === 'sale' ? 'Customer' : 'Supplier'} Information
+          <div className="rounded-xl border border-gray-100 p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h4 className="text-sm font-semibold text-gray-900">
+                {type === 'sale' ? 'Customer' : 'Supplier'}
               </h4>
               <button
                 type="button"
                 onClick={() => setShowNewContactForm(!showNewContactForm)}
-                className="text-sm text-primary-600 hover:text-primary-500"
+                className="h-auto p-0 text-sm font-medium text-primary-600 shadow-none hover:text-primary-700"
               >
-                {showNewContactForm ? 'Select Existing' : 'Add New'}
+                {showNewContactForm ? 'Select existing' : '+ Add new'}
               </button>
             </div>
 
             {showNewContactForm ? (
               <div className="form-grid">
-                <div>
-                  <label>Name</label>
+                <Field label="Name">
                   <input
                     type="text"
                     value={newContact.name}
@@ -656,52 +657,99 @@ export function TransactionForm({ type, onClose, onSuccess, editTransaction, ini
                     placeholder="Enter name"
                     required
                   />
-                </div>
-                <div>
-                  <label>Phone (Optional)</label>
+                </Field>
+                <Field label="Phone (optional)">
                   <input
                     type="tel"
                     value={newContact.phone}
                     onChange={(e) => setNewContact(prev => ({ ...prev, phone: e.target.value }))}
                     placeholder="Enter phone number"
                   />
-                </div>
+                </Field>
               </div>
             ) : (
-              <div>
-                <select
-                  value={selectedContactId}
-                  onChange={(e) => setSelectedContactId(e.target.value)}
-                  required
-                >
-                  <option value="">Select a {type === 'sale' ? 'customer' : 'supplier'}</option>
-                  {contacts.map(contact => (
-                    <option key={contact.id} value={contact.id}>
-                      {contact.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <select
+                value={selectedContactId}
+                onChange={(e) => setSelectedContactId(e.target.value)}
+                required
+              >
+                <option value="">Select a {type === 'sale' ? 'customer' : 'supplier'}</option>
+                {contacts.map(contact => (
+                  <option key={contact.id} value={contact.id}>
+                    {contact.name}
+                  </option>
+                ))}
+              </select>
             )}
+          </div>
+        </div>
+
+        {/* Right: order summary */}
+        <div className="lg:col-span-2">
+          <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h4 className="text-sm font-semibold text-gray-900">Summary</h4>
+              <button
+                type="button"
+                onClick={() => setStep('select_items')}
+                className="h-auto p-0 text-sm font-medium text-primary-600 shadow-none hover:text-primary-700"
+              >
+                Edit items
+              </button>
+            </div>
+            <ul className="space-y-3">
+              {selectedItems.map(item => (
+                <li key={item.id} className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1 truncate text-sm text-gray-700">{item.name}</span>
+                  <input
+                    type="number"
+                    min="1"
+                    value={item.quantity_selected}
+                    onChange={(e) => handleQuantityChange(item.id, e.target.value)}
+                    className="h-9 w-16 px-2 py-0 text-center"
+                    aria-label={`Quantity of ${item.name}`}
+                  />
+                  <span className="tabular w-24 text-right text-sm font-medium text-gray-900">
+                    {formatCurrency(item.subtotal)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <dl className="mt-4 space-y-2.5 border-t border-gray-200 pt-4 text-sm">
+              <div className="flex justify-between text-gray-600">
+                <dt>Subtotal</dt>
+                <dd className="tabular">{formatMoney(subtotal, currency)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 text-gray-600">
+                <dt>Discount</dt>
+                <dd className="w-36">
+                  <input
+                    type="number"
+                    min="0"
+                    max={subtotal}
+                    value={discount}
+                    onChange={(e) => setDiscount(e.target.value)}
+                    className="h-9 py-0 text-right"
+                    aria-label="Discount"
+                  />
+                </dd>
+              </div>
+              <div className="flex justify-between border-t border-gray-200 pt-3 text-base font-semibold text-gray-900">
+                <dt>Total</dt>
+                <dd className="tabular">{formatMoney(total, currency)}</dd>
+              </div>
+            </dl>
           </div>
         </div>
       </div>
 
-      <div className="form-footer">
-        <button
-          type="button"
-          onClick={onClose}
-          className="secondary"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={loading || selectedItems.length === 0}
-          className="primary"
-        >
-          {loading ? 'Saving...' : 'Save Transaction'}
-        </button>
+      <div className="mt-6 flex flex-col-reverse gap-2 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end">
+        <Button variant="secondary" icon={ArrowLeft} onClick={() => setStep('select_items')}>
+          Back
+        </Button>
+        <Button type="submit" loading={loading} disabled={selectedItems.length === 0}>
+          {loading ? 'Saving…' : `Save ${type === 'sale' ? 'sale' : 'expense'}`}
+        </Button>
       </div>
     </form>
   );

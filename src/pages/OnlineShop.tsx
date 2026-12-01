@@ -1,9 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Settings, Share2, ExternalLink, DollarSign, Package, ShoppingBag, Search, Edit2, Trash2, Eye, Pencil, X, Check } from 'lucide-react';
+import { Plus, Settings, Share2, ExternalLink, Package, ShoppingBag, Search, Edit2, Trash2, Eye, Pencil, X, Check, Coins, Store, CheckCircle, MoreHorizontal } from '../components/ui/icons';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  DropdownMenu,
+  EmptyState,
+  IconButton,
+  Money,
+  PageHeader,
+  SearchInput,
+  SegmentedControl,
+  StatCard,
+  StatusBadge,
+} from '../components/ui';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
-import { formatCurrency } from '../lib/format';
+import { formatCurrency, formatMoney } from '../lib/format';
 import { ProductForm } from '../components/shop/ProductForm';
 
 interface Shop {
@@ -94,13 +109,13 @@ interface OrderDetailsModalProps {
 
 function OrderDetailsModal({ order, currency, onClose }: OrderDetailsModalProps) {
   return (
-    <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-      <div className="relative top-10 mx-auto p-5 border w-full max-w-4xl shadow-lg rounded-md bg-white">
+    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-gray-950/40 backdrop-blur-[2px] sm:items-center sm:p-4">
+      <div className="relative max-h-[92dvh] w-full sm:max-w-4xl animate-slide-up overflow-y-auto rounded-t-3xl bg-white p-5 shadow-popover sm:max-h-[90vh] sm:animate-scale-in sm:rounded-2xl sm:p-6">
         <div className="flex justify-between items-center mb-6">
-          <h3 className="text-lg font-medium text-gray-900">Order Details</h3>
+          <h3 className="text-lg font-semibold text-gray-900">Order Details</h3>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
+            className="h-8 w-8 rounded-lg p-0 text-gray-500 shadow-none hover:bg-gray-100 hover:text-gray-900"
           >
             <X className="h-5 w-5" />
           </button>
@@ -126,12 +141,12 @@ function OrderDetailsModal({ order, currency, onClose }: OrderDetailsModalProps)
                   <span className="text-sm text-gray-600">Status:</span>
                   <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                     order.status === 'completed'
-                      ? 'bg-green-100 text-green-800'
+                      ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15'
                       : order.status === 'pending'
-                      ? 'bg-yellow-100 text-yellow-800'
+                      ? 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/15'
                       : order.status === 'processing'
-                      ? 'bg-blue-100 text-blue-800'
-                      : 'bg-gray-100 text-gray-800'
+                      ? 'bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/15'
+                      : 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/15'
                   }`}>
                     {order.status}
                   </span>
@@ -262,7 +277,7 @@ function OrderDetailsModal({ order, currency, onClose }: OrderDetailsModalProps)
         <div className="mt-6 flex justify-end">
           <button
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
+            className="secondary h-10 px-4 py-0"
           >
             Close
           </button>
@@ -812,8 +827,7 @@ export function OnlineShop() {
   if (!businessProfile) {
     return (
       <div className="text-center py-12">
-        <h2 className="text-base font-semibold text-primary-600">No Business Profile</h2>
-        <p className="mt-2 text-sm text-gray-500">Please set up your business profile first.</p>
+        <EmptyState title="No business profile" description="Please set up your business profile first." />
       </div>
     );
   }
@@ -821,32 +835,38 @@ export function OnlineShop() {
   // Shop Setup Form
   if (!shop && !showSetupForm) {
     return (
-      <div className="max-w-2xl mx-auto text-center py-12">
-        <div className="bg-white rounded-lg shadow-sm p-8">
-          <div className="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            <Package className="h-8 w-8 text-primary-600" />
+      <div className="mx-auto max-w-2xl py-6 sm:py-12">
+        <Card className="overflow-hidden p-0 text-center sm:p-0">
+          <div className="bg-gradient-to-b from-primary-50 to-white px-6 pb-2 pt-10">
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-600 text-white shadow-lg shadow-primary-600/30">
+              <Store className="h-7 w-7" />
+            </span>
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">Create Your Online Shop</h2>
-          <p className="text-gray-600 mb-8">
-            Start selling your products online with a custom shop that's easy to set up and manage.
-          </p>
-          <button
-            onClick={() => setShowSetupForm(true)}
-            className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700"
-          >
-            <Plus className="h-5 w-5 mr-2" />
-            Set Up Shop
-          </button>
-        </div>
+          <div className="px-6 pb-10 pt-4 sm:px-10">
+            <h2 className="text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">Create your online shop</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm text-gray-600 sm:text-base">
+              Start selling your products online with a custom shop that&apos;s easy to set up and manage.
+            </p>
+            <ul className="mx-auto mt-6 grid max-w-md gap-2 text-left text-sm text-gray-700 sm:grid-cols-2">
+              {['Your own shop link', 'Paystack payments', 'Shipping options', 'Orders in one place'].map(f => (
+                <li key={f} className="flex items-center gap-2"><CheckCircle className="h-4 w-4 text-primary-600" />{f}</li>
+              ))}
+            </ul>
+            <Button size="lg" icon={Plus} className="mt-8" onClick={() => setShowSetupForm(true)}>
+              Set up shop
+            </Button>
+          </div>
+        </Card>
       </div>
     );
   }
 
   if (showSetupForm) {
     return (
-      <div className="max-w-2xl mx-auto">
-        <div className="bg-white rounded-lg shadow-sm p-8">
-          <h2 className="text-2xl font-bold text-gray-900 mb-6">Set Up Your Online Shop</h2>
+      <div className="mx-auto max-w-2xl">
+        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-card sm:p-8">
+          <h2 className="mb-1 text-xl font-semibold tracking-tight text-gray-900">Set up your online shop</h2>
+          <p className="mb-6 text-sm text-gray-500">You can change these details at any time.</p>
           <form onSubmit={handleSetupShop} className="space-y-6">
             <div>
               <label className="block text-sm font-medium text-gray-700">Shop Name</label>
@@ -855,14 +875,14 @@ export function OnlineShop() {
                 required
                 value={formData.name}
                 onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                className="mt-1"
               />
             </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700">Shop Domain</label>
-              <div className="mt-1 flex rounded-md shadow-sm">
-                <span className="inline-flex items-center px-3 rounded-l-md border border-r-0 border-gray-300 bg-gray-50 text-gray-500 text-sm">
+              <div className="mt-1 flex">
+                <span className="inline-flex items-center rounded-l-xl border border-r-0 border-gray-200 bg-gray-50 px-3 text-sm text-gray-500">
                   shop/
                 </span>
                 <input
@@ -870,7 +890,7 @@ export function OnlineShop() {
                   required
                   value={formData.domain}
                   onChange={e => setFormData(prev => ({ ...prev, domain: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') }))}
-                  className="flex-1 rounded-none rounded-r-md border-gray-300 focus:border-primary-500 focus:ring-primary-500"
+                  className="flex-1 rounded-l-none"
                 />
               </div>
               <p className="mt-2 text-sm text-gray-500">
@@ -884,7 +904,7 @@ export function OnlineShop() {
                 rows={3}
                 value={formData.description}
                 onChange={e => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                className="mt-1"
                 placeholder="Describe your shop and what you sell..."
               />
             </div>
@@ -893,14 +913,14 @@ export function OnlineShop() {
               <button
                 type="button"
                 onClick={() => setShowSetupForm(false)}
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
+                className="secondary h-10 px-4 py-0"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 disabled:opacity-50"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-0 text-sm font-medium text-white shadow-[0_1px_2px_0_rgb(16_24_40/0.08)] hover:bg-primary-700 disabled:opacity-60"
               >
                 {loading ? 'Creating...' : 'Create Shop'}
               </button>
@@ -914,15 +934,16 @@ export function OnlineShop() {
   // Product Selector Modal
   if (showProductSelector) {
     return (
-      <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-        <div className="relative top-20 mx-auto p-5 border w-11/12 max-w-4xl shadow-lg rounded-md bg-white">
+      <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-gray-950/40 backdrop-blur-[2px] sm:items-center sm:p-4">
+        <div className="relative max-h-[92dvh] w-full sm:max-w-4xl animate-slide-up overflow-y-auto rounded-t-3xl bg-white p-5 shadow-popover sm:max-h-[90vh] sm:animate-scale-in sm:rounded-2xl sm:p-6">
           <div className="flex justify-between items-center mb-6">
-            <h3 className="text-lg font-medium text-gray-900">Add Products to Shop</h3>
+            <h3 className="text-lg font-semibold text-gray-900">Add Products to Shop</h3>
             <button
               onClick={() => setShowProductSelector(false)}
-              className="text-gray-400 hover:text-gray-600"
+              className="h-8 w-8 rounded-lg p-0 text-gray-500 shadow-none hover:bg-gray-100 hover:text-gray-900"
+              aria-label="Close"
             >
-              ×
+              <X className="h-5 w-5" />
             </button>
           </div>
 
@@ -934,7 +955,7 @@ export function OnlineShop() {
                 placeholder="Search inventory items..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-12 pr-4 py-2 border border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500"
+                className="pl-10"
               />
             </div>
           </div>
@@ -951,7 +972,7 @@ export function OnlineShop() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {filteredInventoryItems.map(item => (
-                  <div key={item.id} className="border border-gray-200 rounded-lg p-4">
+                  <div key={item.id} className="border border-gray-100 rounded-2xl p-4">
                     <div className="flex justify-between items-start mb-2">
                       <h4 className="font-medium text-gray-900">{item.name}</h4>
                       <span className="text-lg font-bold text-gray-900">
@@ -962,14 +983,14 @@ export function OnlineShop() {
                       <p className="text-sm text-gray-600 mb-3">{item.description}</p>
                     )}
                     <div className="flex justify-between items-center">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/15">
                         {item.type}
                       </span>
                       <button
                         onClick={() => handleAddExistingProduct(item)}
-                        className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded text-white bg-primary-600 hover:bg-primary-700"
+                        className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-primary-600 px-3 py-0 text-xs font-medium text-white hover:bg-primary-700 disabled:opacity-60"
                       >
-                        <Plus className="h-3 w-3 mr-1" />
+                        <Plus className="h-3.5 w-3.5" />
                         Add to Shop
                       </button>
                     </div>
@@ -986,15 +1007,16 @@ export function OnlineShop() {
   // Settings Modal
   if (showSettings) {
     return (
-      <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-        <div className="relative top-20 mx-auto p-5 border w-11/12 max-w-4xl shadow-lg rounded-md bg-white">
+      <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-gray-950/40 backdrop-blur-[2px] sm:items-center sm:p-4">
+        <div className="relative max-h-[92dvh] w-full sm:max-w-4xl animate-slide-up overflow-y-auto rounded-t-3xl bg-white p-5 shadow-popover sm:max-h-[90vh] sm:animate-scale-in sm:rounded-2xl sm:p-6">
           <div className="flex justify-between items-center mb-6">
-            <h3 className="text-lg font-medium text-gray-900">Shop Settings</h3>
+            <h3 className="text-lg font-semibold text-gray-900">Shop Settings</h3>
             <button
               onClick={() => setShowSettings(false)}
-              className="text-gray-400 hover:text-gray-600"
+              className="h-8 w-8 rounded-lg p-0 text-gray-500 shadow-none hover:bg-gray-100 hover:text-gray-900"
+              aria-label="Close"
             >
-              ×
+              <X className="h-5 w-5" />
             </button>
           </div>
 
@@ -1004,7 +1026,7 @@ export function OnlineShop() {
                 onClick={() => setSettingsActiveTab('shipping')}
                 className={`py-2 px-1 border-b-2 font-medium text-sm ${
                   settingsActiveTab === 'shipping'
-                    ? 'border-primary-500 text-primary-600'
+                    ? 'border-primary-600 text-primary-700'
                     : 'border-transparent text-gray-500 hover:text-gray-700'
                 }`}
               >
@@ -1014,7 +1036,7 @@ export function OnlineShop() {
                 onClick={() => setSettingsActiveTab('settlement')}
                 className={`py-2 px-1 border-b-2 font-medium text-sm ${
                   settingsActiveTab === 'settlement'
-                    ? 'border-primary-500 text-primary-600'
+                    ? 'border-primary-600 text-primary-700'
                     : 'border-transparent text-gray-500 hover:text-gray-700'
                 }`}
               >
@@ -1029,23 +1051,23 @@ export function OnlineShop() {
                 <h4 className="text-sm font-medium text-gray-900">Shipping Methods</h4>
                 <button
                   onClick={addCustomShippingMethod}
-                  className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded text-white bg-primary-600 hover:bg-primary-700"
+                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-primary-600 px-3 py-0 text-xs font-medium text-white hover:bg-primary-700 disabled:opacity-60"
                 >
-                  <Plus className="h-3 w-3 mr-1" />
+                  <Plus className="h-3.5 w-3.5" />
                   Add Custom Method
                 </button>
               </div>
 
               <div className="space-y-3">
                 {shopSettings.shipping_methods.map(method => (
-                  <div key={method.id} className="border border-gray-200 rounded-lg p-4">
+                  <div key={method.id} className="border border-gray-100 rounded-2xl p-4">
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                       <div>
                         <label className="block text-xs font-medium text-gray-700 mb-1">Method</label>
                         <select
                           value={method.type}
                           onChange={e => updateShippingMethod(method.id, { type: e.target.value as any })}
-                          className="w-full text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500"
+                         
                         >
                           <option value="free">Free Shipping</option>
                           <option value="pickup">Store Pickup</option>
@@ -1061,7 +1083,7 @@ export function OnlineShop() {
                           type="text"
                           value={method.name || getShippingMethodLabel(method)}
                           onChange={e => updateShippingMethod(method.id, { name: e.target.value })}
-                          className="w-full text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500"
+                         
                         />
                       </div>
 
@@ -1072,7 +1094,7 @@ export function OnlineShop() {
                             type="text"
                             value={method.location || ''}
                             onChange={e => updateShippingMethod(method.id, { location: e.target.value })}
-                            className="w-full text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500"
+                           
                             placeholder="e.g., Lagos, Abuja"
                           />
                         </div>
@@ -1086,7 +1108,7 @@ export function OnlineShop() {
                           step="0.01"
                           value={method.cost}
                           onChange={e => updateShippingMethod(method.id, { cost: parseFloat(e.target.value) || 0 })}
-                          className="w-full text-sm border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500"
+                         
                         />
                       </div>
                     </div>
@@ -1097,7 +1119,7 @@ export function OnlineShop() {
                           type="checkbox"
                           checked={method.enabled}
                           onChange={e => updateShippingMethod(method.id, { enabled: e.target.checked })}
-                          className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                         
                         />
                         <span className="ml-2 text-sm text-gray-600">Enabled</span>
                       </label>
@@ -1121,7 +1143,7 @@ export function OnlineShop() {
                   type="text"
                   value={shopSettings.bank_name}
                   onChange={e => setShopSettings(prev => ({ ...prev, bank_name: e.target.value }))}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  className="mt-1"
                   placeholder="Enter bank name"
                 />
               </div>
@@ -1132,7 +1154,7 @@ export function OnlineShop() {
                   type="text"
                   value={shopSettings.bank_account_number}
                   onChange={e => setShopSettings(prev => ({ ...prev, bank_account_number: e.target.value }))}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  className="mt-1"
                   placeholder="Enter account number"
                 />
               </div>
@@ -1143,7 +1165,7 @@ export function OnlineShop() {
                   type="text"
                   value={shopSettings.account_holder_name}
                   onChange={e => setShopSettings(prev => ({ ...prev, account_holder_name: e.target.value }))}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  className="mt-1"
                   placeholder="Enter account holder name"
                 />
               </div>
@@ -1153,13 +1175,13 @@ export function OnlineShop() {
           <div className="mt-6 flex justify-end gap-3">
             <button
               onClick={() => setShowSettings(false)}
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
+              className="secondary h-10 px-4 py-0"
             >
               Cancel
             </button>
             <button
               onClick={handleSaveSettings}
-              className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-0 text-sm font-medium text-white shadow-[0_1px_2px_0_rgb(16_24_40/0.08)] hover:bg-primary-700 disabled:opacity-60"
             >
               Save Settings
             </button>
@@ -1169,331 +1191,189 @@ export function OnlineShop() {
     );
   }
 
+  const cur = businessProfile.preferred_currency;
+  const shopMoney = (v: number) => formatMoney(v, cur);
+  const openInventoryPicker = () => {
+    loadInventoryItems();
+    setShowProductSelector(true);
+  };
+
   return (
-    <div className="space-y-6">
-      {/* Shop Header */}
-      <div className="bg-white rounded-lg shadow-sm p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">{shop.name}</h1>
-            {shop.description && (
-              <p className="mt-1 text-gray-600">{shop.description}</p>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={handleShareShop}
-              className="inline-flex items-center px-3 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
-            >
-              <Share2 className="h-4 w-4 mr-2" />
-              Share
-            </button>
-            <button
-              onClick={handleViewShop}
-              className="inline-flex items-center px-3 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
-            >
-              <ExternalLink className="h-4 w-4 mr-2" />
-              View Shop
-            </button>
-            <button
-              onClick={() => setShowEditShop(true)}
-              className="inline-flex items-center px-3 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
-            >
-              <Edit2 className="h-4 w-4 mr-2" />
-              Edit
-            </button>
-            <button
-              onClick={() => setShowSettings(true)}
-              className="inline-flex items-center px-3 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
-            >
-              <Settings className="h-4 w-4 mr-2" />
-              Settings
-            </button>
-          </div>
-        </div>
+    <div className="space-y-5 sm:space-y-6">
+      <PageHeader
+        title={shop?.name ?? 'Online Shop'}
+        description={shop?.description || 'Your online storefront'}
+        actions={
+          <>
+            <Button variant="secondary" icon={Share2} onClick={handleShareShop}>Share</Button>
+            <Button variant="secondary" icon={ExternalLink} onClick={handleViewShop}>View shop</Button>
+            <DropdownMenu
+              trigger={<IconButton icon={MoreHorizontal} label="More shop actions" bordered />}
+              items={[
+                { label: 'Edit shop', icon: Edit2, onClick: () => setShowEditShop(true) },
+                { label: 'Shop settings', icon: Settings, onClick: () => setShowSettings(true) },
+              ]}
+            />
+          </>
+        }
+      />
 
-        {/* Shop Metrics */}
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4">
-            <div className="flex items-center">
-              <div className="flex-shrink-0 p-3 bg-green-500 bg-opacity-10 rounded-full">
-                <DollarSign className="h-6 w-6 text-green-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-green-600">Total Sales</p>
-                <p className="text-xl font-bold text-green-900">
-                  {formatCurrency(shopMetrics.totalSales)} {businessProfile.preferred_currency}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4">
-            <div className="flex items-center">
-              <div className="flex-shrink-0 p-3 bg-blue-500 bg-opacity-10 rounded-full">
-                <ShoppingBag className="h-6 w-6 text-blue-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-blue-600">Total Orders</p>
-                <p className="text-xl font-bold text-blue-900">{shopMetrics.totalOrders}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4">
-            <div className="flex items-center">
-              <div className="flex-shrink-0 p-3 bg-purple-500 bg-opacity-10 rounded-full">
-                <Package className="h-6 w-6 text-purple-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-purple-600">Active Products</p>
-                <p className="text-xl font-bold text-purple-900">{shopMetrics.totalProducts}</p>
-              </div>
-            </div>
-          </div>
-        </div>
+      {/* Shop Metrics */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <StatCard
+          icon={Coins}
+          tone="primary"
+          label="Total sales"
+          value={<Money value={formatCurrency(shopMetrics.totalSales)} currency={cur} />}
+        />
+        <StatCard icon={ShoppingBag} label="Total orders" value={shopMetrics.totalOrders} />
+        <StatCard icon={Package} label="Active products" value={shopMetrics.totalProducts} className="col-span-2 lg:col-span-1" />
       </div>
 
       {/* Main Content */}
-      <div className="bg-white rounded-lg shadow-sm">
-        {/* Tabs */}
-        <div className="border-b border-gray-200 px-6">
-          <nav className="flex space-x-8">
-            <button
-              onClick={() => setActiveTab('products')}
-              className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                activeTab === 'products'
-                  ? 'border-primary-500 text-primary-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              Products ({shopProducts.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('orders')}
-              className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                activeTab === 'orders'
-                  ? 'border-primary-500 text-primary-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              Orders ({shopOrders.length})
-            </button>
-          </nav>
-        </div>
-
-        <div className="p-6">
-          {/* Search and Actions */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-            <div className="relative flex-1 max-w-lg">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-              <input
-                type="text"
-                placeholder={`Search ${activeTab}...`}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500"
-              />
-            </div>
+      <Card padded={false}>
+        <div className="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <SegmentedControl<'products' | 'orders'>
+            value={activeTab as 'products' | 'orders'}
+            onChange={(v) => setActiveTab(v)}
+            options={[
+              { value: 'products', label: `Products (${shopProducts.length})` },
+              { value: 'orders', label: `Orders (${shopOrders.length})` },
+            ]}
+          />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <SearchInput
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder={`Search ${activeTab}…`}
+              className="sm:w-64"
+            />
             {activeTab === 'products' && (
-              <div className="flex gap-2">
-                <button
-                  onClick={() => {
-                    loadInventoryItems();
-                    setShowProductSelector(true);
-                  }}
-                  className="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Existing Product
-                </button>
-                <button
-                  onClick={() => setShowProductForm(true)}
-                  className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700"
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create New Product
-                </button>
+              <div className="grid grid-cols-2 gap-2 sm:flex">
+                <Button variant="secondary" icon={Plus} onClick={openInventoryPicker}>From inventory</Button>
+                <Button icon={Plus} onClick={() => setShowProductForm(true)}>New product</Button>
               </div>
             )}
           </div>
+        </div>
 
+        <div className="p-5">
           {/* Products Tab */}
           {activeTab === 'products' && (
-            <div>
-              {filteredProducts.length === 0 ? (
-                <div className="text-center py-12">
-                  <Package className="mx-auto h-12 w-12 text-gray-400" />
-                  <h3 className="mt-2 text-sm font-medium text-gray-900">No products</h3>
-                  <p className="mt-1 text-sm text-gray-500">
-                    Get started by adding products to your shop.
-                  </p>
-                  <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
-                    <button
-                      onClick={() => {
-                        loadInventoryItems();
-                        setShowProductSelector(true);
-                      }}
-                      className="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
-                    >
-                      <Plus className="h-4 w-4 mr-2" />
-                      Add from Inventory
-                    </button>
-                    <button
-                      onClick={() => setShowProductForm(true)}
-                      className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700"
-                    >
-                      <Plus className="h-4 w-4 mr-2" />
-                      Create New Product
-                    </button>
+            filteredProducts.length === 0 ? (
+              <EmptyState
+                icon={Package}
+                title="No products"
+                description="Get started by adding products to your shop."
+                action={
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Button variant="secondary" icon={Plus} onClick={openInventoryPicker}>Add from inventory</Button>
+                    <Button icon={Plus} onClick={() => setShowProductForm(true)}>Create new product</Button>
                   </div>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {filteredProducts.map(product => (
-                    <div key={product.id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
-                      <div className="flex justify-between items-start mb-3">
-                        <div className="flex-1">
-                          <h4 className="font-medium text-gray-900 line-clamp-2">{product.name}</h4>
-                          {product.featured && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 mt-1">
-                              Featured
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex gap-1 ml-2">
-                          <button
-                            onClick={() => handleEditProduct(product)}
-                            className="text-gray-400 hover:text-gray-600"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteProduct(product.id)}
-                            className="text-gray-400 hover:text-red-600"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                }
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {filteredProducts.map(product => (
+                  <div key={product.id} className="group flex flex-col rounded-2xl border border-gray-100 p-4 transition-all hover:border-gray-200 hover:shadow-card-hover">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
+                        <Package className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <h4 className="line-clamp-2 text-sm font-semibold text-gray-900">{product.name}</h4>
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          <Badge tone={product.active ? 'success' : 'neutral'} dot>{product.active ? 'Active' : 'Inactive'}</Badge>
+                          {product.featured && <Badge tone="warning">Featured</Badge>}
                         </div>
                       </div>
-                      
-                      {product.description && (
-                        <p className="text-sm text-gray-600 mb-3 line-clamp-2">{product.description}</p>
-                      )}
-                      
-                      <div className="flex justify-between items-center mb-3">
-                        <div>
-                          <span className="text-lg font-bold text-gray-900">
-                            {formatCurrency(product.price)} {businessProfile.preferred_currency}
-                          </span>
-                          {product.compare_at_price && product.compare_at_price > product.price && (
-                            <span className="ml-2 text-sm line-through text-gray-500">
-                              {formatCurrency(product.compare_at_price)} {businessProfile.preferred_currency}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      
-                      <div className="flex justify-between items-center">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                          {product.inventory_item?.type || 'Product'}
-                        </span>
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          product.active
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-gray-100 text-gray-800'
-                        }`}>
-                          {product.active ? 'Active' : 'Inactive'}
-                        </span>
+                      <div className="flex gap-0.5">
+                        <IconButton icon={Pencil} label="Edit product" size="sm" tone="primary" onClick={() => handleEditProduct(product)} />
+                        <IconButton icon={Trash2} label="Delete product" size="sm" tone="danger" onClick={() => handleDeleteProduct(product.id)} />
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
+
+                    {product.description && (
+                      <p className="mt-3 line-clamp-2 text-sm text-gray-600">{product.description}</p>
+                    )}
+
+                    <div className="mt-auto flex items-baseline justify-between gap-2 border-t border-gray-100 pt-3 [margin-top:max(0.75rem,auto)]">
+                      <span className="tabular text-base font-semibold text-gray-900">{shopMoney(product.price)}</span>
+                      {product.compare_at_price && product.compare_at_price > product.price && (
+                        <span className="tabular text-xs text-gray-400 line-through">{shopMoney(product.compare_at_price)}</span>
+                      )}
+                      <span className="ml-auto text-xs capitalize text-gray-500">{product.inventory_item?.type || 'product'}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
           )}
 
           {/* Orders Tab */}
           {activeTab === 'orders' && (
-            <div>
-              {filteredOrders.length === 0 ? (
-                <div className="text-center py-12">
-                  <ShoppingBag className="mx-auto h-12 w-12 text-gray-400" />
-                  <h3 className="mt-2 text-sm font-medium text-gray-900">No orders yet</h3>
-                  <p className="mt-1 text-sm text-gray-500">
-                    Orders will appear here when customers make purchases from your shop.
-                  </p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-gray-50">
+            filteredOrders.length === 0 ? (
+              <EmptyState
+                icon={ShoppingBag}
+                title="No orders yet"
+                description="Orders will appear here when customers make purchases from your shop."
+              />
+            ) : (
+              <>
+                {/* Mobile list */}
+                <ul className="space-y-3 sm:hidden">
+                  {filteredOrders.map(order => (
+                    <li key={order.id} className="rounded-2xl border border-gray-100 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-gray-900">{order.order_number}</p>
+                          <p className="truncate text-xs text-gray-500">{order.customer_name} · {new Date(order.created_at).toLocaleDateString()}</p>
+                        </div>
+                        <p className="tabular text-sm font-semibold text-gray-900">{shopMoney(order.total)}</p>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-3">
+                        <StatusBadge status={order.status} />
+                        <div className="flex gap-1">
+                          <IconButton icon={Eye} label="View details" size="sm" tone="primary" onClick={() => handleViewOrderDetails(order.id)} />
+                          <IconButton icon={Trash2} label="Delete order" size="sm" tone="danger" onClick={() => handleDeleteOrder(order.id)} />
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {/* Desktop table */}
+                <div className="-mx-5 -mb-5 hidden overflow-x-auto sm:block">
+                  <table>
+                    <thead>
                       <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Order
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Customer
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Total
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Status
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Date
-                        </th>
-                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Actions
-                        </th>
+                        <th>Order</th>
+                        <th>Customer</th>
+                        <th className="text-right">Total</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                        <th className="text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
+                    <tbody>
                       {filteredOrders.map(order => (
-                        <tr key={order.id} className="hover:bg-gray-50">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                            {order.order_number}
+                        <tr key={order.id} className="hover:bg-gray-50/70">
+                          <td className="font-medium text-gray-900">{order.order_number}</td>
+                          <td>
+                            <div className="flex items-center gap-3">
+                              <Avatar name={order.customer_name} size="sm" />
+                              <div>
+                                <div className="font-medium text-gray-900">{order.customer_name}</div>
+                                <div className="text-xs text-gray-500">{order.customer_email}</div>
+                              </div>
+                            </div>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            <div>{order.customer_name}</div>
-                            <div className="text-xs text-gray-400">{order.customer_email}</div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {formatCurrency(order.total)} {businessProfile.preferred_currency}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                              order.status === 'completed'
-                                ? 'bg-green-100 text-green-800'
-                                : order.status === 'pending'
-                                ? 'bg-yellow-100 text-yellow-800'
-                                : order.status === 'processing'
-                                ? 'bg-blue-100 text-blue-800'
-                                : 'bg-gray-100 text-gray-800'
-                            }`}>
-                              {order.status}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            {new Date(order.created_at).toLocaleDateString()}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                            <div className="flex justify-end space-x-2">
-                              <button
-                                onClick={() => handleViewOrderDetails(order.id)}
-                                className="text-primary-600 hover:text-primary-900"
-                                title="View details"
-                              >
-                                <Eye className="h-4 w-4" />
-                              </button>
-                              <button
-                                onClick={() => handleDeleteOrder(order.id)}
-                                className="text-red-600 hover:text-red-900"
-                                title="Delete order"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
+                          <td className="tabular text-right font-semibold text-gray-900">{shopMoney(order.total)}</td>
+                          <td><StatusBadge status={order.status} /></td>
+                          <td>{new Date(order.created_at).toLocaleDateString()}</td>
+                          <td>
+                            <div className="flex justify-end gap-1">
+                              <IconButton icon={Eye} label="View details" size="sm" tone="primary" onClick={() => handleViewOrderDetails(order.id)} />
+                              <IconButton icon={Trash2} label="Delete order" size="sm" tone="danger" onClick={() => handleDeleteOrder(order.id)} />
                             </div>
                           </td>
                         </tr>
@@ -1501,21 +1381,21 @@ export function OnlineShop() {
                     </tbody>
                   </table>
                 </div>
-              )}
-            </div>
+              </>
+            )
           )}
         </div>
-      </div>
+      </Card>
 
       {/* Edit Shop Modal */}
       {showEditShop && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-          <div className="relative top-20 mx-auto p-5 border w-full max-w-md shadow-lg rounded-md bg-white">
+        <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-gray-950/40 backdrop-blur-[2px] sm:items-center sm:p-4">
+          <div className="relative max-h-[92dvh] w-full sm:max-w-md animate-slide-up overflow-y-auto rounded-t-3xl bg-white p-5 shadow-popover sm:max-h-[90vh] sm:animate-scale-in sm:rounded-2xl sm:p-6">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-medium text-gray-900">Edit Shop</h3>
+              <h3 className="text-lg font-semibold text-gray-900">Edit Shop</h3>
               <button
                 onClick={() => setShowEditShop(false)}
-                className="text-gray-400 hover:text-gray-600"
+                className="h-8 w-8 rounded-lg p-0 text-gray-500 shadow-none hover:bg-gray-100 hover:text-gray-900"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1529,7 +1409,7 @@ export function OnlineShop() {
                   required
                   value={editShopData.name}
                   onChange={e => setEditShopData(prev => ({ ...prev, name: e.target.value }))}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  className="mt-1"
                 />
               </div>
 
@@ -1539,7 +1419,7 @@ export function OnlineShop() {
                   rows={3}
                   value={editShopData.description}
                   onChange={e => setEditShopData(prev => ({ ...prev, description: e.target.value }))}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  className="mt-1"
                 />
               </div>
 
@@ -1547,14 +1427,14 @@ export function OnlineShop() {
                 <button
                   type="button"
                   onClick={() => setShowEditShop(false)}
-                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
+                  className="secondary h-10 px-4 py-0"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 disabled:opacity-50"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-0 text-sm font-medium text-white shadow-[0_1px_2px_0_rgb(16_24_40/0.08)] hover:bg-primary-700 disabled:opacity-60"
                 >
                   {loading ? 'Saving...' : 'Save Changes'}
                 </button>
@@ -1566,8 +1446,8 @@ export function OnlineShop() {
 
       {/* Product Form Modal */}
       {showProductForm && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-          <div className="relative top-10 mx-auto p-5 border w-full max-w-4xl shadow-lg rounded-md bg-white">
+        <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-gray-950/40 backdrop-blur-[2px] sm:items-center sm:p-4">
+          <div className="relative max-h-[92dvh] w-full sm:max-w-4xl animate-slide-up overflow-y-auto rounded-t-3xl bg-white p-5 shadow-popover sm:max-h-[90vh] sm:animate-scale-in sm:rounded-2xl sm:p-6">
             <ProductForm
               shopId={shop?.id || ''}
               businessId={businessProfile?.id || ''}

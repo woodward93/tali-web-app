@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useShop } from '../../hooks/useShop';
 import { useCart } from '../../hooks/useCart';
 import { formatCurrency } from '../../lib/format';
-import { Minus, Plus, Trash2, ArrowLeft } from 'lucide-react';
+import { Minus, Plus, Trash2, ArrowLeft } from '../../components/ui/icons';
 
 export function ShopCart() {
   const { shop } = useShop();
@@ -22,7 +22,7 @@ export function ShopCart() {
             <p className="text-gray-500 mb-8">Your cart is empty</p>
             <Link
               to="../products"
-              className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-primary-600 bg-primary-50 hover:bg-primary-100"
+              className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-xl text-primary-600 bg-primary-50 hover:bg-primary-100"
             >
               <ArrowLeft className="h-4 w-4 mr-2" />
               Continue Shopping
@@ -50,12 +50,12 @@ export function ShopCart() {
               {cartItems.map((item) => (
                 <li key={item.id} className="flex py-6 sm:py-10">
                   <div className="flex-shrink-0">
-                    <div className="h-24 w-24 rounded-md object-cover object-center sm:h-48 sm:w-48 bg-gray-200 flex items-center justify-center">
+                    <div className="h-24 w-24 rounded-xl object-cover object-center sm:h-48 sm:w-48 bg-gray-100 flex items-center justify-center">
                       {item.image ? (
                         <img
                           src={item.image}
                           alt={item.name}
-                          className="h-full w-full rounded-md object-cover object-center"
+                          className="h-full w-full rounded-xl object-cover object-center"
                         />
                       ) : (
                         <span className="text-gray-400 text-sm">No image</span>
@@ -82,7 +82,7 @@ export function ShopCart() {
                       </div>
 
                       <div className="mt-4 sm:mt-0 sm:pr-9">
-                        <div className="flex items-center border border-gray-300 rounded-md">
+                        <div className="flex items-center border border-gray-200 rounded-xl">
                           <button
                             type="button"
                             onClick={() => updateQuantity(item.id, item.quantity - 1)}
@@ -162,7 +162,7 @@ export function ShopCart() {
             <div className="mt-6">
               <button
                 type="button"
-                className="w-full rounded-md border border-transparent bg-primary-600 px-4 py-3 text-base font-medium text-white shadow-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-gray-50"
+                className="w-full rounded-xl border border-transparent bg-primary-600 px-4 py-3 text-base font-medium text-white shadow-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-gray-50"
               >
                 <Link to="../checkout" className="block w-full h-full">
                   Checkout

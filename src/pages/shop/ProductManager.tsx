@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Loader2 } from 'lucide-react';
+import { Plus, Loader2 } from '../../components/ui/icons';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
 import { ProductForm } from '../../components/shop/ProductForm';
@@ -97,14 +97,14 @@ export function ProductManager({ shopId, businessId, currency }: ProductManagerP
           }}
           className="primary"
         >
-          <Plus className="h-4 w-4 mr-2" />
+          <Plus className="h-[18px] w-[18px]" />
           Add Product
         </button>
       </div>
 
       {showForm && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6">
+        <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-gray-950/40 backdrop-blur-[2px] sm:items-center sm:p-4">
+          <div className="relative max-h-[92dvh] w-full sm:max-w-4xl animate-slide-up overflow-y-auto rounded-t-3xl bg-white p-5 shadow-popover sm:max-h-[90vh] sm:animate-scale-in sm:rounded-2xl sm:p-6">
             <ProductForm
               shopId={shopId}
               businessId={businessId}

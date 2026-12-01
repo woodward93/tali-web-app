@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useShop } from '../../hooks/useShop';
 import { useCart } from '../../hooks/useCart';
 import { formatCurrency } from '../../lib/format';
-import { ArrowLeft, Minus, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Minus, Plus, Trash2 } from '../../components/ui/icons';
 
 interface CheckoutFormData {
   email: string;
@@ -39,7 +39,7 @@ export function ShopCheckout() {
             <p className="text-gray-500 mb-8">Your cart is empty</p>
             <Link
               to="../products"
-              className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-primary-600 bg-primary-50 hover:bg-primary-100"
+              className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-xl text-primary-600 bg-primary-50 hover:bg-primary-100"
             >
               <ArrowLeft className="h-4 w-4 mr-2" />
               Continue Shopping
@@ -132,7 +132,7 @@ export function ShopCheckout() {
                   id="email"
                   value={formData.email}
                   onChange={(e) => handleInputChange('email', e.target.value)}
-                  className={`mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 ${
+                  className={`mt-1 ${
                     errors.email ? 'border-red-300' : ''
                   }`}
                   placeholder="Enter your email address"
@@ -151,7 +151,7 @@ export function ShopCheckout() {
                   id="fullName"
                   value={formData.fullName}
                   onChange={(e) => handleInputChange('fullName', e.target.value)}
-                  className={`mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 ${
+                  className={`mt-1 ${
                     errors.fullName ? 'border-red-300' : ''
                   }`}
                   placeholder="Enter your full name"
@@ -170,7 +170,7 @@ export function ShopCheckout() {
                   id="phoneNumber"
                   value={formData.phoneNumber}
                   onChange={(e) => handleInputChange('phoneNumber', e.target.value)}
-                  className={`mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 ${
+                  className={`mt-1 ${
                     errors.phoneNumber ? 'border-red-300' : ''
                   }`}
                   placeholder="Enter your phone number"
@@ -189,7 +189,7 @@ export function ShopCheckout() {
                   id="state"
                   value={formData.state}
                   onChange={(e) => handleInputChange('state', e.target.value)}
-                  className={`mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 ${
+                  className={`mt-1 ${
                     errors.state ? 'border-red-300' : ''
                   }`}
                   placeholder="Enter your state"
@@ -208,7 +208,7 @@ export function ShopCheckout() {
                   rows={3}
                   value={formData.address}
                   onChange={(e) => handleInputChange('address', e.target.value)}
-                  className={`mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 ${
+                  className={`mt-1 ${
                     errors.address ? 'border-red-300' : ''
                   }`}
                   placeholder="Enter your full address"
@@ -220,7 +220,7 @@ export function ShopCheckout() {
 
               <button
                 type="submit"
-                className="w-full rounded-md border border-transparent bg-primary-600 px-4 py-3 text-base font-medium text-white shadow-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-gray-50"
+                className="w-full rounded-xl border border-transparent bg-primary-600 px-4 py-3 text-base font-medium text-white shadow-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-gray-50"
               >
                 Continue to Shipping
               </button>
@@ -238,12 +238,12 @@ export function ShopCheckout() {
                   <div key={item.id} className="flex items-center space-x-4">
                     {/* Product Image */}
                     <div className="flex-shrink-0">
-                      <div className="h-16 w-16 rounded-md object-cover object-center bg-gray-200 flex items-center justify-center">
+                      <div className="h-16 w-16 rounded-xl object-cover object-center bg-gray-100 flex items-center justify-center">
                         {item.image ? (
                           <img
                             src={item.image}
                             alt={item.name}
-                            className="h-full w-full rounded-md object-cover object-center"
+                            className="h-full w-full rounded-xl object-cover object-center"
                           />
                         ) : (
                           <span className="text-gray-400 text-xs">No image</span>

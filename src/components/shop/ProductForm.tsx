@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import { Loader2, Upload, Trash2, Star, X } from 'lucide-react';
+import { Loader2, Upload, Trash2, Star, X } from '../ui/icons';
 import { supabase } from '../../lib/supabase';
 import { formatCurrency } from '../../lib/format';
 import type { ShopProduct } from '../../types/shop';
@@ -328,12 +328,12 @@ export function ProductForm({ shopId, businessId, currency, onClose, onSuccess, 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-medium text-gray-900">
+        <h3 className="text-lg font-semibold text-gray-900">
           {editProduct ? 'Edit Product' : 'Add Product'}
         </h3>
         <button
           onClick={onClose}
-          className="text-gray-400 hover:text-gray-500"
+          className="h-8 w-8 rounded-lg p-0 text-gray-500 shadow-none hover:bg-gray-100 hover:text-gray-900"
         >
           <X className="h-5 w-5" />
         </button>
@@ -346,7 +346,7 @@ export function ProductForm({ shopId, businessId, currency, onClose, onSuccess, 
             <select
               value={formData.inventory_item_id}
               onChange={e => handleInventoryItemSelect(e.target.value)}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+              className="mt-1"
             >
               <option value="">Create new product</option>
               {inventoryItems.map(item => (
@@ -370,7 +370,7 @@ export function ProductForm({ shopId, businessId, currency, onClose, onSuccess, 
             required
             value={formData.name}
             onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+            className="mt-1"
             placeholder="Enter product name"
           />
         </div>
@@ -381,7 +381,7 @@ export function ProductForm({ shopId, businessId, currency, onClose, onSuccess, 
             rows={3}
             value={formData.description}
             onChange={e => setFormData(prev => ({ ...prev, description: e.target.value }))}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+            className="mt-1"
             placeholder="Describe your product..."
           />
         </div>
@@ -420,7 +420,7 @@ export function ProductForm({ shopId, businessId, currency, onClose, onSuccess, 
               <select
                 value={formData.category_id}
                 onChange={e => setFormData(prev => ({ ...prev, category_id: e.target.value }))}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                className="mt-1"
                 required={isNewProduct}
               >
                 <option value="">Select a category</option>
@@ -440,7 +440,7 @@ export function ProductForm({ shopId, businessId, currency, onClose, onSuccess, 
                   min="0"
                   value={formData.quantity}
                   onChange={e => setFormData(prev => ({ ...prev, quantity: e.target.value }))}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  className="mt-1"
                 />
               </div>
             )}
@@ -459,7 +459,7 @@ export function ProductForm({ shopId, businessId, currency, onClose, onSuccess, 
               step="0.01"
               value={formData.price}
               onChange={e => setFormData(prev => ({ ...prev, price: e.target.value }))}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+              className="mt-1"
               placeholder="0.00"
             />
           </div>
@@ -474,7 +474,7 @@ export function ProductForm({ shopId, businessId, currency, onClose, onSuccess, 
               step="0.01"
               value={formData.compare_at_price}
               onChange={e => setFormData(prev => ({ ...prev, compare_at_price: e.target.value }))}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+              className="mt-1"
               placeholder="0.00"
             />
             <p className="mt-1 text-sm text-gray-500">
@@ -493,7 +493,7 @@ export function ProductForm({ shopId, businessId, currency, onClose, onSuccess, 
                 step="0.01"
                 value={formData.cost_price}
                 onChange={e => setFormData(prev => ({ ...prev, cost_price: e.target.value }))}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                className="mt-1"
                 placeholder="0.00"
                 required={isNewProduct && formData.type === 'product'}
               />
@@ -525,11 +525,11 @@ export function ProductForm({ shopId, businessId, currency, onClose, onSuccess, 
               </div>
             )}
             
-            <label className="cursor-pointer inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50">
+            <label className="mb-0 inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
               {imageUploading ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
               ) : (
-                <Upload className="h-4 w-4 mr-2" />
+                <Upload className="h-[18px] w-[18px]" />
               )}
               {imageUploading ? 'Uploading...' : 'Add Image'}
               <input
@@ -553,7 +553,7 @@ export function ProductForm({ shopId, businessId, currency, onClose, onSuccess, 
               id="active"
               checked={formData.active}
               onChange={e => setFormData(prev => ({ ...prev, active: e.target.checked }))}
-              className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
+             
             />
             <label htmlFor="active" className="ml-2 block text-sm text-gray-900">
               Active (visible in shop)
@@ -566,7 +566,7 @@ export function ProductForm({ shopId, businessId, currency, onClose, onSuccess, 
               id="featured"
               checked={formData.featured}
               onChange={e => setFormData(prev => ({ ...prev, featured: e.target.checked }))}
-              className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
+             
             />
             <label htmlFor="featured" className="ml-2 flex items-center text-sm text-gray-900">
               <Star className="h-4 w-4 mr-1 text-yellow-500" />
@@ -579,14 +579,14 @@ export function ProductForm({ shopId, businessId, currency, onClose, onSuccess, 
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
+            className="secondary h-10 px-4 py-0"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={loading}
-            className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 disabled:opacity-50"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-0 text-sm font-medium text-white shadow-[0_1px_2px_0_rgb(16_24_40/0.08)] hover:bg-primary-700 disabled:opacity-60"
           >
             {loading ? 'Saving...' : (editProduct ? 'Update Product' : 'Add Product')}
           </button>

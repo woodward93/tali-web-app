@@ -1,9 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Pencil, Trash2, X, Users, Building2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, Users, Building2, Filter } from '../components/ui/icons';
+import {
+  Avatar,
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  EmptyState,
+  Field,
+  IconButton,
+  Modal,
+  PageHeader,
+  PageLoader,
+  SearchInput,
+  SegmentedControl,
+  Skeleton,
+} from '../components/ui';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
-import { formatCurrency } from '../lib/format';
+import { formatCurrency, formatMoney } from '../lib/format';
 import { DataTable } from '../components/DataTable';
 import { FilterBar } from '../components/FilterBar';
 import { useFilters } from '../lib/hooks/useFilters';
@@ -276,125 +292,96 @@ export function Contacts() {
     }
   };
 
+  const money = (v: number) => formatMoney(v, businessProfile?.preferred_currency);
+  const activeFilterCount = Object.keys(filters).length;
+  const openNew = () => {
+    setEditingContact(null);
+    setFormData({ name: '', phone: '', type: 'customer' });
+    setShowForm(true);
+  };
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingContact(null);
+    setFormData({ name: '', phone: '', type: 'customer' });
+  };
+
+  const TypeBadge = ({ type }: { type: string }) => (
+    <Badge tone={type === 'customer' ? 'primary' : 'neutral'}>{type === 'customer' ? 'Customer' : 'Supplier'}</Badge>
+  );
+
   const ContactListItem = ({ contact }: { contact: Contact }) => (
-    <div className="bg-white rounded-lg shadow-sm p-4 space-y-3">
-      <div className="flex justify-between items-start">
-        <div>
-          <div className="font-medium text-lg">{contact.name}</div>
-          {contact.phone && (
-            <div className="text-sm text-gray-500">{contact.phone}</div>
-          )}
+    <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-card">
+      <div className="flex items-start gap-3">
+        <Avatar name={contact.name} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-gray-900">{contact.name}</p>
+          <p className="truncate text-xs text-gray-500">{contact.phone || 'No phone number'}</p>
         </div>
-        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-          contact.type === 'customer'
-            ? 'bg-blue-100 text-blue-800'
-            : 'bg-purple-100 text-purple-800'
-        }`}>
-          {contact.type}
-        </span>
+        <TypeBadge type={contact.type} />
       </div>
-      
-      <div className="grid grid-cols-2 gap-4 text-sm">
+
+      <dl className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-gray-50/70 p-3 text-xs">
         <div>
-          <div className="text-gray-500">
-            {contact.type === 'customer' ? 'Sales' : 'Expenses'}
-          </div>
-          <div className="font-medium">{contact.transaction_count}</div>
+          <dt className="text-gray-500">{contact.type === 'customer' ? 'Sales' : 'Expenses'}</dt>
+          <dd className="tabular mt-0.5 text-sm font-semibold text-gray-900">{contact.transaction_count}</dd>
         </div>
-        <div>
-          <div className="text-gray-500">Total Amount</div>
-          <div className="font-medium">
-            {formatCurrency(contact.total_amount)} {businessProfile?.preferred_currency}
-          </div>
+        <div className="min-w-0">
+          <dt className="text-gray-500">Total</dt>
+          <dd className="tabular mt-0.5 truncate text-sm font-semibold text-gray-900">{formatCurrency(contact.total_amount)}</dd>
         </div>
-      </div>
-      
-      {contact.amount_owed > 0 && (
-        <div className="pt-2 border-t border-gray-100">
-          <div className="text-sm">
-            <span className="text-gray-500">Amount Owed: </span>
-            <span className="font-medium text-red-600">
-              {formatCurrency(contact.amount_owed)} {businessProfile?.preferred_currency}
-            </span>
-          </div>
+        <div className="min-w-0">
+          <dt className="text-gray-500">Owed</dt>
+          <dd className={`tabular mt-0.5 truncate text-sm font-semibold ${contact.amount_owed > 0 ? 'text-red-600' : 'text-gray-400'}`}>
+            {contact.amount_owed > 0 ? formatCurrency(contact.amount_owed) : '—'}
+          </dd>
         </div>
-      )}
-      
-      <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
-        <button
-          onClick={() => handleEdit(contact)}
-          className="p-2 text-primary-600 hover:text-primary-900"
-        >
-          <Pencil className="h-4 w-4" />
-        </button>
-        <button
-          onClick={() => handleDelete(contact.id)}
-          className="p-2 text-red-600 hover:text-red-900"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
+      </dl>
+
+      <div className="mt-3 flex justify-end gap-1">
+        <IconButton icon={Pencil} label="Edit contact" size="sm" tone="primary" onClick={() => handleEdit(contact)} />
+        <IconButton icon={Trash2} label="Delete contact" size="sm" tone="danger" onClick={() => handleDelete(contact.id)} />
       </div>
     </div>
   );
 
   if (!businessProfile) {
+    if (loading) return <PageLoader />;
     return (
-      <div className="text-center py-12">
-        <h2 className="text-base font-semibold text-primary-600">No Business Profile</h2>
-        <p className="mt-2 text-sm text-gray-500">Please set up your business profile first.</p>
-      </div>
+      <Card>
+        <EmptyState
+          title="No business profile"
+          description="Please set up your business profile first."
+          action={<ButtonLink to="/settings">Go to settings</ButtonLink>}
+        />
+      </Card>
     );
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Mobile Header */}
-      <div className="sm:hidden px-4">
-        <h1 className="text-2xl font-bold mb-4">Customers & Suppliers</h1>
-        <div className="space-y-4">
-          <div className="relative">
-            <input
-              type="search"
-              placeholder="Search contacts..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-gray-50 border-0 rounded-lg py-3 pl-4 pr-4 text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-primary-500"
-            />
-          </div>
-          <button
-            onClick={() => {
-              setEditingContact(null);
-              setFormData({ name: '', phone: '', type: 'customer' });
-              setShowForm(true);
-            }}
-            className="w-full bg-primary-600 text-white rounded-lg py-3 font-medium hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-          >
-            + Add Contact
-          </button>
-          <button
-            onClick={() => setShowFilters(true)}
-            className="w-full flex items-center justify-between px-4 py-3 bg-white rounded-lg border border-gray-200"
-          >
-            <span className="font-medium">Filters</span>
-            <span className="text-gray-400">›</span>
-          </button>
-        </div>
-      </div>
+    <div className="space-y-5 sm:space-y-6">
+      <PageHeader
+        title="Customers & Suppliers"
+        description="Everyone you buy from and sell to, with balances at a glance."
+        actions={
+          <Button icon={Plus} onClick={openNew} className="hidden sm:inline-flex">
+            Add contact
+          </Button>
+        }
+      />
 
-      {/* Desktop Header */}
-      <div className="hidden sm:flex items-center justify-between">
-        <h1>Customers & Suppliers</h1>
-        <button
-          onClick={() => {
-            setEditingContact(null);
-            setFormData({ name: '', phone: '', type: 'customer' });
-            setShowForm(true);
-          }}
-          className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-500 hover:bg-primary-600"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          Add Contact
-        </button>
+      {/* Mobile toolbar */}
+      <div className="space-y-3 sm:hidden">
+        <Button icon={Plus} fullWidth onClick={openNew}>Add contact</Button>
+        <div className="flex gap-2">
+          <SearchInput value={search} onChange={setSearch} placeholder="Search contacts…" className="flex-1" />
+          <Button variant="secondary" icon={Filter} onClick={() => setShowFilters(true)} className="relative shrink-0 px-3" aria-label="Filters">
+            {activeFilterCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-semibold text-white">
+                {activeFilterCount}
+              </span>
+            )}
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -409,43 +396,26 @@ export function Contacts() {
       </div>
 
       {/* Mobile Contact List */}
-      <div className="sm:hidden px-4 space-y-4">
+      <div className="space-y-3 sm:hidden">
         {loading ? (
-          <div className="space-y-4">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="bg-white rounded-lg shadow-sm p-4 animate-pulse">
-                <div className="h-6 bg-gray-200 rounded w-3/4 mb-2"></div>
-                <div className="h-4 bg-gray-200 rounded w-1/2 mb-4"></div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="h-4 bg-gray-200 rounded"></div>
-                  <div className="h-4 bg-gray-200 rounded"></div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : contacts.length === 0 ? (
-          <div className="text-center py-12 bg-white rounded-lg">
-            <Users className="mx-auto h-12 w-12 text-gray-400" />
-            <h3 className="mt-2 text-sm font-medium text-gray-900">No contacts</h3>
-            <p className="mt-1 text-sm text-gray-500">Get started by adding a customer or supplier.</p>
-            <div className="mt-6">
-              <button
-                onClick={() => {
-                  setEditingContact(null);
-                  setFormData({ name: '', phone: '', type: 'customer' });
-                  setShowForm(true);
-                }}
-                className="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Contact
-              </button>
+          [...Array(3)].map((_, i) => (
+            <div key={i} className="rounded-2xl border border-gray-100 bg-white p-4 shadow-card">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="mt-2 h-3 w-1/3" />
+              <Skeleton className="mt-4 h-12 w-full" />
             </div>
-          </div>
-        ) : (
-          contacts.map(contact => (
-            <ContactListItem key={contact.id} contact={contact} />
           ))
+        ) : contacts.length === 0 ? (
+          <Card>
+            <EmptyState
+              icon={Users}
+              title="No contacts"
+              description="Get started by adding a customer or supplier."
+              action={<Button icon={Plus} onClick={openNew}>Add contact</Button>}
+            />
+          </Card>
+        ) : (
+          contacts.map(contact => <ContactListItem key={contact.id} contact={contact} />)
         )}
 
         <MobileDataControls
@@ -468,22 +438,10 @@ export function Contacts() {
               sortable: true,
               render: (value: string, contact: Contact) => (
                 <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-full ${
-                    contact.type === 'customer' 
-                      ? 'bg-blue-100 text-blue-600' 
-                      : 'bg-purple-100 text-purple-600'
-                  }`}>
-                    {contact.type === 'customer' ? (
-                      <Users className="h-4 w-4" />
-                    ) : (
-                      <Building2 className="h-4 w-4" />
-                    )}
-                  </div>
+                  <Avatar name={value} size="sm" />
                   <div>
                     <div className="font-medium text-gray-900">{value}</div>
-                    {contact.phone && (
-                      <div className="text-sm text-gray-500">{contact.phone}</div>
-                    )}
+                    {contact.phone && <div className="text-xs text-gray-500">{contact.phone}</div>}
                   </div>
                 </div>
               )
@@ -492,66 +450,39 @@ export function Contacts() {
               key: 'type',
               title: 'Type',
               sortable: true,
-              render: (value: string) => (
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                  value === 'customer'
-                    ? 'bg-blue-100 text-blue-800'
-                    : 'bg-purple-100 text-purple-800'
-                }`}>
-                  {value}
-                </span>
-              )
+              render: (value: string) => <TypeBadge type={value} />
             },
             {
               key: 'transaction_count',
               title: 'Transactions',
               sortable: true,
-              render: (value: number) => (
-                <div className="font-medium">{value}</div>
-              )
+              render: (value: number) => <span className="tabular font-medium text-gray-900">{value}</span>
             },
             {
               key: 'total_amount',
-              title: 'Total Amount',
+              title: 'Total amount',
               sortable: true,
-              render: (value: number) => (
-                <div className="font-medium">
-                  {formatCurrency(value)} {businessProfile?.preferred_currency}
-                </div>
-              )
+              align: 'right' as const,
+              render: (value: number) => <span className="tabular font-semibold text-gray-900">{money(value)}</span>
             },
             {
               key: 'amount_owed',
-              title: 'Amount Owed',
+              title: 'Amount owed',
               sortable: true,
+              align: 'right' as const,
               render: (value: number) => (
-                <div className={`font-medium ${value > 0 ? 'text-red-600' : 'text-gray-500'}`}>
-                  {value > 0 
-                    ? `${formatCurrency(value)} ${businessProfile?.preferred_currency}`
-                    : '-'
-                  }
-                </div>
+                <span className={`tabular font-medium ${value > 0 ? 'text-red-600' : 'text-gray-400'}`}>
+                  {value > 0 ? money(value) : '—'}
+                </span>
               )
             },
             {
               key: 'id',
               title: 'Actions',
               render: (_: string, contact: Contact) => (
-                <div className="flex justify-end gap-2">
-                  <button
-                    onClick={() => handleEdit(contact)}
-                    className="text-primary-600 hover:text-primary-900"
-                    title="Edit contact"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(contact.id)}
-                    className="text-red-600 hover:text-red-900"
-                    title="Delete contact"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                <div className="flex justify-end gap-1">
+                  <IconButton icon={Pencil} label="Edit contact" size="sm" tone="primary" onClick={() => handleEdit(contact)} />
+                  <IconButton icon={Trash2} label="Delete contact" size="sm" tone="danger" onClick={() => handleDelete(contact.id)} />
                 </div>
               )
             }
@@ -566,156 +497,78 @@ export function Contacts() {
           onPerPageChange={setPerPage}
           onSearchChange={setSearch}
           onSort={setSort}
+          searchPlaceholder="Search contacts…"
+          loading={loading}
+          emptyTitle="No contacts"
+          emptyDescription="Add a customer or supplier to get started."
         />
       </div>
 
-      {/* Mobile Floating Action Button */}
-      <div className="fixed bottom-6 right-6 sm:hidden">
-        <button
-          onClick={() => {
-            setEditingContact(null);
-            setFormData({ name: '', phone: '', type: 'customer' });
-            setShowForm(true);
-          }}
-          className="h-14 w-14 rounded-full bg-primary-600 text-white shadow-lg flex items-center justify-center hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-        >
-          <Plus className="h-6 w-6" />
-        </button>
-      </div>
-
       {/* Contact Form Modal */}
-      {showForm && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium text-gray-900">
-                  {editingContact ? 'Edit Contact' : 'Add New Contact'}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowForm(false);
-                    setEditingContact(null);
-                    setFormData({ name: '', phone: '', type: 'customer' });
-                  }}
-                  className="text-gray-400 hover:text-gray-500"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Type</label>
-                  <div className="mt-1 flex gap-4">
-                    <label className="inline-flex items-center">
-                      <input
-                        type="radio"
-                        value="customer"
-                        checked={formData.type === 'customer'}
-                        onChange={e => setFormData(prev => ({ ...prev, type: e.target.value as 'customer' | 'supplier' }))}
-                        className="form-radio text-primary-600"
-                      />
-                      <span className="ml-2">Customer</span>
-                    </label>
-                    <label className="inline-flex items-center">
-                      <input
-                        type="radio"
-                        value="supplier"
-                        checked={formData.type === 'supplier'}
-                        onChange={e => setFormData(prev => ({ ...prev, type: e.target.value as 'customer' | 'supplier' }))}
-                        className="form-radio text-primary-600"
-                      />
-                      <span className="ml-2">Supplier</span>
-                    </label>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.name}
-                    onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                    placeholder="Enter contact name"
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Phone (Optional)</label>
-                  <input
-                    type="tel"
-                    value={formData.phone}
-                    onChange={e => setFormData(prev => ({ ...prev, phone: e.target.value }))}
-                    placeholder="Enter phone number"
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowForm(false);
-                    setEditingContact(null);
-                    setFormData({ name: '', phone: '', type: 'customer' });
-                  }}
-                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 disabled:opacity-50"
-                >
-                  {loading ? 'Saving...' : (editingContact ? 'Update Contact' : 'Add Contact')}
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={showForm}
+        onClose={closeForm}
+        title={editingContact ? 'Edit contact' : 'Add contact'}
+        description="Customers buy from you; suppliers sell to you."
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeForm}>Cancel</Button>
+            <Button type="submit" form="contact-form" loading={loading}>
+              {loading ? 'Saving…' : editingContact ? 'Update contact' : 'Add contact'}
+            </Button>
+          </>
+        }
+      >
+        <form id="contact-form" onSubmit={handleSubmit} className="space-y-5">
+          <div>
+            <label>Type</label>
+            <SegmentedControl<'customer' | 'supplier'>
+              className="grid w-full grid-cols-2"
+              value={formData.type}
+              onChange={(type) => setFormData(prev => ({ ...prev, type }))}
+              options={[
+                { value: 'customer', label: <span className="inline-flex items-center gap-1.5"><Users className="h-4 w-4" />Customer</span> },
+                { value: 'supplier', label: <span className="inline-flex items-center gap-1.5"><Building2 className="h-4 w-4" />Supplier</span> },
+              ]}
+            />
           </div>
-        </div>
-      )}
+          <Field label="Name" required>
+            <input
+              type="text"
+              required
+              value={formData.name}
+              onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
+              placeholder="Enter contact name"
+            />
+          </Field>
+          <Field label="Phone (optional)">
+            <input
+              type="tel"
+              value={formData.phone}
+              onChange={e => setFormData(prev => ({ ...prev, phone: e.target.value }))}
+              placeholder="Enter phone number"
+            />
+          </Field>
+        </form>
+      </Modal>
 
-      {/* Mobile Filters Modal */}
-      {showFilters && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50 sm:hidden">
-          <div className="bg-white rounded-lg shadow-xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-4 border-b">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium">Filters</h3>
-                <button
-                  onClick={() => setShowFilters(false)}
-                  className="text-gray-400 hover:text-gray-500"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-            <div className="p-4">
-              <FilterBar
-                filters={filters}
-                options={FILTER_OPTIONS}
-                onFilterChange={setFilter}
-                onFilterRemove={removeFilter}
-                onFiltersClear={clearFilters}
-              />
-            </div>
-            <div className="p-4 border-t">
-              <button
-                onClick={() => setShowFilters(false)}
-                className="w-full bg-primary-600 text-white rounded-lg py-3 font-medium"
-              >
-                Apply Filters
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Mobile Filters Sheet */}
+      <Modal
+        open={showFilters}
+        onClose={() => setShowFilters(false)}
+        title="Filters"
+        footer={<Button fullWidth onClick={() => setShowFilters(false)}>Show results</Button>}
+      >
+        <FilterBar
+          bare
+          filters={filters}
+          options={FILTER_OPTIONS}
+          onFilterChange={setFilter}
+          onFilterRemove={removeFilter}
+          onFiltersClear={clearFilters}
+        />
+      </Modal>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Brain, Lightbulb, TrendingUp, X, Volume2, VolumeX } from 'lucide-react';
-import { Card, Title } from '@tremor/react';
+import { Lightbulb, Sparkles, TrendingUp, Volume2, VolumeX } from './ui/icons';
+import { Button, EmptyState, Modal } from './ui';
 import { toast } from 'sonner';
 
 interface AIInsightsProps {
@@ -149,144 +149,93 @@ export function AIInsights({ metrics, topProducts, topCustomers }: AIInsightsPro
 
   return (
     <>
-      <button
-        onClick={generateInsights}
-        disabled={loading}
-        className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50"
+      <Button variant="soft" icon={Sparkles} onClick={generateInsights} loading={loading}>
+        {loading ? 'Analyzing…' : 'AI insights'}
+      </Button>
+
+      <Modal
+        open={showModal}
+        onClose={() => setShowModal(false)}
+        size="lg"
+        title={
+          <span className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-primary-600">
+              <Sparkles className="h-[18px] w-[18px]" />
+            </span>
+            AI business insights
+          </span>
+        }
+        footer={
+          <>
+            {insights.length > 0 && !loading && (
+              <Button
+                variant={isPlaying ? 'danger-soft' : 'secondary'}
+                icon={isPlaying ? VolumeX : Volume2}
+                onClick={handleTextToSpeech}
+                className="sm:mr-auto"
+              >
+                {isPlaying ? 'Stop reading' : 'Listen'}
+              </Button>
+            )}
+            <Button variant="secondary" onClick={() => setShowModal(false)}>Close</Button>
+          </>
+        }
       >
-        <Brain className="h-4 w-4 mr-2" />
-        {loading ? 'Analyzing...' : 'Generate AI Insights'}
-      </button>
-
-      {/* Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-primary-100 rounded-lg">
-                    <Brain className="h-6 w-6 text-primary-600" />
-                  </div>
-                  <Title>AI Business Insights</Title>
-                </div>
-                <div className="flex items-center gap-2">
-                  {/* Text-to-Speech Button */}
-                  {insights.length > 0 && !loading && (
-                    <button
-                      onClick={handleTextToSpeech}
-                      className={`p-2 rounded-lg transition-colors ${
-                        isPlaying 
-                          ? 'bg-red-100 text-red-600 hover:bg-red-200' 
-                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                      }`}
-                      title={isPlaying ? 'Stop reading' : 'Listen to insights'}
-                    >
-                      {isPlaying ? (
-                        <VolumeX className="h-5 w-5" />
-                      ) : (
-                        <Volume2 className="h-5 w-5" />
-                      )}
-                    </button>
-                  )}
-                  <button
-                    onClick={() => setShowModal(false)}
-                    className="text-gray-500 hover:text-gray-700"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-              </div>
-
-              {loading ? (
-                <div className="flex flex-col items-center justify-center py-12 text-center">
-                  <div className="relative">
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <Brain className="h-8 w-8 text-primary-600 animate-pulse" />
-                    </div>
-                    <svg className="h-16 w-16 animate-spin" viewBox="0 0 24 24">
-                      <circle
-                        className="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                        fill="none"
-                      />
-                      <path
-                        className="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                      />
-                    </svg>
-                  </div>
-                  <h3 className="mt-4 text-lg font-medium text-gray-900">
-                    AI is analyzing your business data
-                  </h3>
-                  <p className="mt-2 text-sm text-gray-500">
-                    Please wait while we generate personalized insights...
-                  </p>
-                </div>
-              ) : insights.length > 0 ? (
-                <div className="space-y-8">
-                  {insights.map((insight, index) => {
-                    const [title, ...content] = insight.split('\n\n');
-                    return (
-                      <div key={index} className="pb-6 border-b border-gray-200 last:border-0">
-                        <div className="flex items-center gap-2 mb-4">
-                          <Lightbulb className="h-5 w-5 text-amber-500" />
-                          <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
-                        </div>
-                        <div className="space-y-4 pl-7">
-                          {content.map((section, sectionIndex) => {
-                            if (section.startsWith('Recommendations:')) {
-                              const [recTitle, ...recItems] = section.split('\n');
-                              return (
-                                <div key={sectionIndex}>
-                                  <div className="flex items-center gap-2 mb-2">
-                                    <TrendingUp className="h-5 w-5 text-emerald-500" />
-                                    <p className="font-medium text-gray-900">{recTitle}</p>
-                                  </div>
-                                  <ul className="space-y-2 pl-7">
-                                    {recItems.map((item, itemIndex) => (
-                                      <li key={itemIndex} className="text-gray-700">
-                                        {item.replace('-', '•')}
-                                      </li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              );
-                            }
-                            return (
-                              <p key={sectionIndex} className="text-gray-700">
-                                {section.replace('Insight:', '')}
-                              </p>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="text-center py-8 text-gray-500">
-                  No insights available. Please try again.
-                </div>
-              )}
-
-              <div className="mt-8 flex justify-end">
-                <button
-                  onClick={() => setShowModal(false)}
-                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-12 text-center">
+            <span className="relative flex h-14 w-14 items-center justify-center">
+              <span className="absolute inset-0 animate-ping rounded-full bg-primary-100" />
+              <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-primary-50 text-primary-600">
+                <Sparkles className="h-7 w-7" />
+              </span>
+            </span>
+            <h3 className="mt-5 text-base font-semibold text-gray-900">Analyzing your business data</h3>
+            <p className="mt-1 text-sm text-gray-500">Generating personalized insights…</p>
           </div>
-        </div>
-      )}
+        ) : insights.length > 0 ? (
+          <div className="space-y-4">
+            {insights.map((insight, index) => {
+              const [title, ...content] = insight.split('\n\n');
+              return (
+                <div key={index} className="rounded-2xl border border-gray-100 p-4 sm:p-5">
+                  <div className="flex items-start gap-2.5">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                      <Lightbulb className="h-4 w-4" />
+                    </span>
+                    <h3 className="pt-0.5 text-sm font-semibold text-gray-900 sm:text-base">{title}</h3>
+                  </div>
+                  <div className="mt-3 space-y-3 text-sm leading-relaxed text-gray-700">
+                    {content.map((section, sectionIndex) => {
+                      if (section.startsWith('Recommendations:')) {
+                        const [recTitle, ...recItems] = section.split('\n');
+                        return (
+                          <div key={sectionIndex} className="rounded-xl bg-emerald-50/60 p-3">
+                            <p className="flex items-center gap-1.5 font-medium text-emerald-800">
+                              <TrendingUp className="h-4 w-4" />
+                              {recTitle}
+                            </p>
+                            <ul className="mt-2 space-y-1.5">
+                              {recItems.map((item, itemIndex) => (
+                                <li key={itemIndex} className="flex gap-2 text-gray-700">
+                                  <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-emerald-500" />
+                                  {item.replace(/^\s*-\s*/, '')}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        );
+                      }
+                      return <p key={sectionIndex}>{section.replace('Insight:', '').trim()}</p>;
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyState icon={Sparkles} title="No insights available" description="Please try again in a moment." />
+        )}
+      </Modal>
     </>
   );
 }

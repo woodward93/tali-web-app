@@ -1,28 +1,38 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Card,
-  Title,
-  Text,
+import {
   Tab,
   TabList,
   TabGroup,
   TabPanel,
   TabPanels,
-  AreaChart,
   DonutChart,
-  BarChart,
 } from '@tremor/react';
-import { 
-  DollarSign,
-  ShoppingBag,
-  Users,
-  Wallet,
-} from 'lucide-react';
+import { Coins, ShoppingBag, Users, Wallet } from '../components/ui/icons';
+import {
+  Card,
+  CardHeader,
+  EmptyState,
+  Money,
+  PageHeader,
+  PageLoader,
+  SegmentedControl,
+  StatCard,
+} from '../components/ui';
 import { format, subMonths, startOfYear, isAfter } from 'date-fns';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
-import { formatCurrency } from '../lib/format';
+import { formatCompact, formatCurrency, formatMoney } from '../lib/format';
+import {
+  Area,
+  AreaChart as RAreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { CHART_COLORS, ChartTooltip, chartAxis } from '../components/ui/ChartTooltip';
 import { AIInsights } from '../components/AIInsights';
 import type { Transaction } from '../types';
 
@@ -194,7 +204,7 @@ export function Analytics() {
       dataByDate.set(date, existing);
     });
 
-    setChartData(Array.from(dataByDate.values()));
+    setChartData(Array.from(dataByDate.values()).sort((a, b) => a.date.localeCompare(b.date)));
 
     // Calculate top products
     const productPerformance = new Map<string, ProductPerformance>();
@@ -362,301 +372,264 @@ export function Analytics() {
     });
   };
 
+  const cur = businessProfile?.preferred_currency;
+  const money = (v: number) => formatMoney(v, cur);
+
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-      </div>
-    );
+    return <PageLoader label="Crunching your numbers…" />;
   }
 
-  return (
-    <div className="space-y-4 sm:space-y-6 px-4 sm:px-0">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <Title>Analytics</Title>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-          <AIInsights
-            metrics={metrics}
-            topProducts={topProducts}
-            topCustomers={topCustomers}
-          />
-          <div className="flex gap-2 overflow-x-auto pb-2 sm:pb-0">
-            {(['1M', '3M', '6M', 'YTD', 'ALL'] as DateRange[]).map(range => (
-              <button
-                key={range}
-                onClick={() => setDateRange(range)}
-                className={`px-3 py-1 text-sm rounded-md whitespace-nowrap ${
-                  dateRange === range
-                    ? 'bg-primary-500 text-white'
-                    : 'bg-white text-gray-700 hover:bg-gray-50'
-                }`}
-              >
-                {range}
-              </button>
+  const paymentMethodData = transactions
+    .filter(t => t.type === 'sale')
+    .reduce((acc, t) => {
+      const label = (t.payment_method || 'other').replace(/_/g, ' ');
+      const method = acc.find(m => m.name === label);
+      if (method) {
+        method.value += t.total;
+      } else {
+        acc.push({ name: label, value: t.total });
+      }
+      return acc;
+    }, [] as { name: string; value: number }[]);
+
+  const RevenueChart = ({
+    data,
+    keys,
+  }: {
+    data: ChartData[];
+    keys: { key: string; name: string; color: string }[];
+  }) => (
+    <div className="-ml-2 mt-6 h-64 sm:h-80">
+      <ResponsiveContainer width="100%" height="100%">
+        <RAreaChart data={data}>
+          <defs>
+            {keys.map(k => (
+              <linearGradient key={k.key} id={`grad-${k.key}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={k.color} stopOpacity={0.18} />
+                <stop offset="100%" stopColor={k.color} stopOpacity={0} />
+              </linearGradient>
             ))}
-          </div>
-        </div>
-      </div>
+          </defs>
+          <CartesianGrid vertical={false} stroke={CHART_COLORS.grid} strokeDasharray="4 4" />
+          <XAxis dataKey="date" {...chartAxis} dy={8} minTickGap={24} tickFormatter={(d: string) => format(new Date(d), 'MMM d')} />
+          <YAxis {...chartAxis} width={48} tickFormatter={formatCompact} />
+          <Tooltip content={<ChartTooltip currency={cur} />} cursor={{ stroke: '#E5E7EB' }} />
+          {keys.map(k => (
+            <Area
+              key={k.key}
+              type="monotone"
+              dataKey={k.key}
+              name={k.name}
+              stroke={k.color}
+              strokeWidth={2}
+              fill={`url(#grad-${k.key})`}
+              activeDot={{ r: 4, strokeWidth: 0 }}
+            />
+          ))}
+        </RAreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+
+  const RankedBars = ({
+    data,
+    valueKey,
+    color,
+  }: {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    data: any[];
+    valueKey: string;
+    color: string;
+  }) => {
+    if (!data.length) return <EmptyState className="py-10" title="No data for this period" />;
+    const max = Math.max(...data.map((d: Record<string, unknown>) => Number(d[valueKey]) || 0), 1);
+    return (
+      <ul className="mt-5 space-y-3.5">
+        {data.slice(0, 6).map((d: { name: string } & Record<string, unknown>, i: number) => {
+          const v = Number(d[valueKey]) || 0;
+          return (
+            <li key={d.name + i}>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="w-4 shrink-0 text-xs font-medium text-gray-400">{i + 1}</span>
+                  <span className="truncate font-medium text-gray-800">{d.name}</span>
+                </span>
+                <span className="tabular shrink-0 font-semibold text-gray-900">{money(v)}</span>
+              </div>
+              <div className="ml-6 mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-100">
+                <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.max(4, (v / max) * 100)}%` }} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
+
+  return (
+    <div className="space-y-5 sm:space-y-6">
+      <PageHeader
+        title="Analytics"
+        description="Understand trends in your sales, expenses and customers."
+        actions={
+          <>
+            <AIInsights
+              metrics={metrics}
+              topProducts={topProducts}
+              topCustomers={topCustomers}
+            />
+            <SegmentedControl<DateRange>
+              value={dateRange}
+              onChange={setDateRange}
+              options={[
+                { value: '1M', label: '1M' },
+                { value: '3M', label: '3M' },
+                { value: '6M', label: '6M' },
+                { value: 'YTD', label: 'YTD' },
+                { value: 'ALL', label: 'All' },
+              ]}
+            />
+          </>
+        }
+      />
 
       {/* Key Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <Card className="p-4 sm:p-6 bg-gradient-to-br from-rose-50 to-rose-100">
-          <div className="flex items-center gap-4">
-            <div className="flex-shrink-0 p-3 bg-rose-500 bg-opacity-10 rounded-full">
-              <DollarSign className="h-6 w-6 text-rose-500" />
-            </div>
-            <div>
-              <Text className="text-sm font-medium text-rose-600">Total Revenue</Text>
-              <Text className="text-xl sm:text-2xl font-bold text-rose-900">
-                {formatCurrency(metrics.totalRevenue)} {businessProfile?.preferred_currency}
-              </Text>
-            </div>
-          </div>
-          <Text className="mt-4 text-sm text-rose-600">
-            {metrics.salesGrowth >= 0 ? '+' : ''}{metrics.salesGrowth.toFixed(1)}% vs previous period
-          </Text>
-        </Card>
-
-        <Card className="p-4 sm:p-6 bg-gradient-to-br from-amber-50 to-amber-100">
-          <div className="flex items-center gap-4">
-            <div className="flex-shrink-0 p-3 bg-amber-500 bg-opacity-10 rounded-full">
-              <Wallet className="h-6 w-6 text-amber-500" />
-            </div>
-            <div>
-              <Text className="text-sm font-medium text-amber-600">Total Profit</Text>
-              <Text className="text-xl sm:text-2xl font-bold text-amber-900">
-                {formatCurrency(metrics.totalProfit)} {businessProfile?.preferred_currency}
-              </Text>
-            </div>
-          </div>
-          <Text className="mt-4 text-sm text-amber-600">
-            {metrics.profitMargin.toFixed(1)}% margin
-          </Text>
-        </Card>
-
-        <Card className="p-4 sm:p-6 bg-gradient-to-br from-emerald-50 to-emerald-100">
-          <div className="flex items-center gap-4">
-            <div className="flex-shrink-0 p-3 bg-emerald-500 bg-opacity-10 rounded-full">
-              <ShoppingBag className="h-6 w-6 text-emerald-500" />
-            </div>
-            <div>
-              <Text className="text-sm font-medium text-emerald-600">Average Order Value</Text>
-              <Text className="text-xl sm:text-2xl font-bold text-emerald-900">
-                {formatCurrency(metrics.averageOrderValue)} {businessProfile?.preferred_currency}
-              </Text>
-            </div>
-          </div>
-          <Text className="mt-4 text-sm text-emerald-600">
-            {metrics.totalOrders} total orders
-          </Text>
-        </Card>
-
-        <Card className="p-4 sm:p-6 bg-gradient-to-br from-violet-50 to-violet-100">
-          <div className="flex items-center gap-4">
-            <div className="flex-shrink-0 p-3 bg-violet-500 bg-opacity-10 rounded-full">
-              <Users className="h-6 w-6 text-violet-500" />
-            </div>
-            <div>
-              <Text className="text-sm font-medium text-violet-600">Customer Retention</Text>
-              <Text className="text-xl sm:text-2xl font-bold text-violet-900">
-                {metrics.repeatCustomerRate.toFixed(1)}%
-              </Text>
-            </div>
-          </div>
-          <Text className="mt-4 text-sm text-violet-600">
-            repeat customer rate
-          </Text>
-        </Card>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <StatCard
+          icon={Coins}
+          tone="primary"
+          label="Total revenue"
+          value={<Money value={formatCurrency(metrics.totalRevenue)} currency={cur} />}
+          trend={metrics.salesGrowth}
+          trendLabel="vs previous period"
+        />
+        <StatCard
+          icon={Wallet}
+          label="Total profit"
+          value={<Money value={formatCurrency(metrics.totalProfit)} currency={cur} />}
+          hint={`${metrics.profitMargin.toFixed(1)}% margin`}
+        />
+        <StatCard
+          icon={ShoppingBag}
+          label="Average order value"
+          value={<Money value={formatCurrency(metrics.averageOrderValue)} currency={cur} />}
+          hint={`${metrics.totalOrders} total orders`}
+        />
+        <StatCard
+          icon={Users}
+          label="Customer retention"
+          value={`${metrics.repeatCustomerRate.toFixed(1)}%`}
+          hint="Repeat customer rate"
+        />
       </div>
 
       {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        <Card className="p-4 sm:p-6">
-          <Title>Revenue Overview</Title>
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+        <Card className="lg:col-span-2">
           <TabGroup>
-            <TabList className="mt-4">
-              <Tab>Revenue</Tab>
-              <Tab>Profit</Tab>
-            </TabList>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <CardHeader title="Revenue overview" description="Sales, expenses and profit over time" />
+              <TabList variant="solid" className="self-start">
+                <Tab>Revenue</Tab>
+                <Tab>Profit</Tab>
+              </TabList>
+            </div>
             <TabPanels>
               <TabPanel>
-                <div className="mt-8">
-                  <AreaChart
-                    className="h-72 sm:h-96"
-                    data={chartData}
-                    index="date"
-                    categories={["sales", "expenses"]}
-                    colors={["emerald", "red"]}
-                    valueFormatter={(value) => `${formatCurrency(value)} ${businessProfile?.preferred_currency}`}
-                    showLegend
-                    showGridLines
-                    showAnimation
-                    yAxisWidth={120}
-                    minValue={0}
-                  />
-                </div>
+                <RevenueChart data={chartData} keys={[
+                  { key: 'sales', name: 'Sales', color: CHART_COLORS.primary },
+                  { key: 'expenses', name: 'Expenses', color: CHART_COLORS.danger },
+                ]} />
               </TabPanel>
               <TabPanel>
-                <div className="mt-8">
-                  <AreaChart
-                    className="h-72 sm:h-96"
-                    data={chartData}
-                    index="date"
-                    categories={["profit"]}
-                    colors={["blue"]}
-                    valueFormatter={(value) => `${formatCurrency(value)} ${businessProfile?.preferred_currency}`}
-                    showLegend
-                    showGridLines
-                    showAnimation
-                    yAxisWidth={120}
-                    minValue={0}
-                  />
-                </div>
+                <RevenueChart data={chartData} keys={[
+                  { key: 'profit', name: 'Profit', color: CHART_COLORS.success },
+                ]} />
               </TabPanel>
             </TabPanels>
           </TabGroup>
         </Card>
 
-        <Card className="p-4 sm:p-6">
-          <Title>Sales by Day of Week</Title>
-          <div className="mt-8">
-            <BarChart
-              className="h-72 sm:h-96"
-              data={salesByDay}
-              index="day"
-              categories={["sales"]}
-              colors={["cyan"]}
-              layout="horizontal"
-              valueFormatter={(value) => `${formatCurrency(value)} ${businessProfile?.preferred_currency}`}
-              showLegend={false}
-              showGridLines
-              showAnimation
-              yAxisWidth={80}
-              minValue={0}
-            />
-            <div className="mt-8">
-              <Title>Best Sales Times</Title>
-              <div className="mt-4 space-y-4">
-                {bestSalesTimes.slice(0, 5).map((timeSlot, index) => (
-                  <div key={timeSlot.time} className="flex items-center justify-between">
-                    <div>
-                      <Text className="font-medium">{timeSlot.time}</Text>
-                      <Text className="text-sm text-gray-500">
-                        {timeSlot.count} {timeSlot.count === 1 ? 'sale' : 'sales'}
-                      </Text>
-                    </div>
-                    <Text className="font-medium">
-                      {formatCurrency(timeSlot.sales)} {businessProfile?.preferred_currency}
-                    </Text>
+        <Card>
+          <CardHeader title="Sales by day of week" description="When your customers buy most" />
+          <RankedBars data={salesByDay.map(d => ({ name: d.day, sales: d.sales }))} valueKey="sales" color="bg-primary-400" />
+        </Card>
+
+        <Card>
+          <CardHeader title="Best sales times" description="Your busiest hours" />
+          {bestSalesTimes.length === 0 ? (
+            <EmptyState className="py-10" title="No sales in this period" />
+          ) : (
+            <ul className="mt-4 divide-y divide-gray-100">
+              {bestSalesTimes.slice(0, 5).map((timeSlot, index) => (
+                <li key={timeSlot.time} className="flex items-center gap-3 py-3">
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-semibold ${index === 0 ? 'bg-primary-600 text-white' : 'bg-gray-50 text-gray-600'}`}>
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-gray-900">{timeSlot.time}</p>
+                    <p className="text-xs text-gray-500">
+                      {timeSlot.count} {timeSlot.count === 1 ? 'sale' : 'sales'}
+                    </p>
                   </div>
-                ))}
-              </div>
+                  <p className="tabular text-sm font-semibold text-gray-900">{money(timeSlot.sales)}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card>
+          <CardHeader title="Top products" description="By revenue" />
+          <RankedBars data={topProducts} valueKey="revenue" color="bg-primary-600" />
+        </Card>
+
+        <Card>
+          <CardHeader title="Top expenses" description="Where your money goes" />
+          <RankedBars data={topExpenses} valueKey="amount" color="bg-rose-500" />
+        </Card>
+
+        <Card>
+          <CardHeader title="Top customers" description="By revenue" />
+          <RankedBars data={topCustomers} valueKey="revenue" color="bg-emerald-500" />
+        </Card>
+
+        <Card>
+          <CardHeader title="Top suppliers" description="By amount spent" />
+          <RankedBars data={topSuppliers} valueKey="amount" color="bg-amber-500" />
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader title="Sales by payment method" description="How customers pay you" />
+          {paymentMethodData.length === 0 ? (
+            <EmptyState className="py-10" title="No sales in this period" />
+          ) : (
+            <div className="mt-6 grid items-center gap-6 sm:grid-cols-2">
+              <DonutChart
+                className="h-56"
+                data={paymentMethodData}
+                category="value"
+                index="name"
+                valueFormatter={money}
+                colors={["blue", "emerald", "amber", "rose", "violet", "slate"]}
+                showAnimation
+              />
+              <ul className="space-y-3">
+                {paymentMethodData.map((m, i) => {
+                  const total = paymentMethodData.reduce((a, b) => a + b.value, 0) || 1;
+                  const dot = ['bg-blue-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500', 'bg-violet-500', 'bg-slate-500'][i % 6];
+                  return (
+                    <li key={m.name} className="flex items-center gap-3 text-sm">
+                      <span className={`h-2.5 w-2.5 rounded-sm ${dot}`} />
+                      <span className="flex-1 capitalize text-gray-700">{m.name}</span>
+                      <span className="text-xs text-gray-500">{((m.value / total) * 100).toFixed(0)}%</span>
+                      <span className="tabular w-32 text-right font-semibold text-gray-900">{money(m.value)}</span>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
-          </div>
-        </Card>
-
-        <Card className="p-4 sm:p-6">
-          <Title>Top Products</Title>
-          <div className="mt-8">
-            <BarChart
-              className="h-72 sm:h-96"
-              data={topProducts}
-              index="name"
-              categories={["revenue"]}
-              colors={["blue"]}
-              valueFormatter={(value) => `${formatCurrency(value)} ${businessProfile?.preferred_currency}`}
-              showLegend={false}
-              showGridLines
-              showAnimation
-              yAxisWidth={120}
-              minValue={0}
-            />
-          </div>
-        </Card>
-
-        <Card className="p-4 sm:p-6">
-          <Title>Top Expenses</Title>
-          <div className="mt-8">
-            <BarChart
-              className="h-72 sm:h-96"
-              data={topExpenses}
-              index="name"
-              categories={["amount"]}
-              colors={["red"]}
-              valueFormatter={(value) => `${formatCurrency(value)} ${businessProfile?.preferred_currency}`}
-              showLegend={false}
-              showGridLines
-              showAnimation
-              yAxisWidth={120}
-              minValue={0}
-            />
-          </div>
-        </Card>
-
-        <Card className="p-4 sm:p-6">
-          <Title>Top Customers</Title>
-          <div className="mt-8">
-            <BarChart
-              className="h-72 sm:h-96"
-              data={topCustomers}
-              index="name"
-              categories={["revenue"]}
-              colors={["emerald"]}
-              valueFormatter={(value) => `${formatCurrency(value)} ${businessProfile?.preferred_currency}`}
-              showLegend={false}
-              showGridLines
-              showAnimation
-              yAxisWidth={120}
-              minValue={0}
-            />
-          </div>
-        </Card>
-
-        <Card className="p-4 sm:p-6">
-          <Title>Top Suppliers</Title>
-          <div className="mt-8">
-            <BarChart
-              className="h-72 sm:h-96"
-              data={topSuppliers}
-              index="name"
-              categories={["amount"]}
-              colors={["amber"]}
-              valueFormatter={(value) => `${formatCurrency(value)} ${businessProfile?.preferred_currency}`}
-              showLegend={false}
-              showGridLines
-              showAnimation
-              yAxisWidth={120}
-              minValue={0}
-            />
-          </div>
-        </Card>
-
-        <Card className="p-4 sm:p-6">
-          <Title>Sales by Payment Method</Title>
-          <div className="mt-8">
-            <DonutChart
-              className="h-72 sm:h-96"
-              data={transactions
-                .filter(t => t.type === 'sale')
-                .reduce((acc, t) => {
-                  const method = acc.find(m => m.name === t.payment_method);
-                  if (method) {
-                    method.value += t.total;
-                  } else {
-                    acc.push({
-                      name: t.payment_method,
-                      value: t.total
-                    });
-                  }
-                  return acc;
-                }, [] as { name: string; value: number }[])}
-              category="value"
-              index="name"
-              valueFormatter={(value) => `${formatCurrency(value)} ${businessProfile?.preferred_currency}`}
-              colors={["slate", "violet", "indigo", "rose", "cyan", "amber"]}
-              showAnimation
-            />
-          </div>
+          )}
         </Card>
       </div>
     </div>

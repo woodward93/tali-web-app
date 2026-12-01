@@ -1,13 +1,29 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Pencil, Trash2, X, Search, ArrowRight } from 'lucide-react';
+import { Trash2, ArrowRight, ArrowDownRight, ArrowUpRight, Filter, Landmark } from '../components/ui/icons';
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  EmptyState,
+  IconButton,
+  Modal,
+  PageHeader,
+  PageLoader,
+  SearchInput,
+  Skeleton,
+  buttonClass,
+} from '../components/ui';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
-import { formatCurrency } from '../lib/format';
+import { formatMoney } from '../lib/format';
 import { DataTable } from '../components/DataTable';
 import { FilterBar } from '../components/FilterBar';
 import { useFilters } from '../lib/hooks/useFilters';
+import { getDateQueryBounds } from '../lib/dateRanges';
+import type { DateRangeFilterValue } from '../lib/dateRanges';
 import { MobileDataControls } from '../components/MobileDataControls';
 import { BankStatementUpload } from '../components/BankStatementUpload';
 import { InventoryForm } from '../components/InventoryForm';
@@ -27,10 +43,7 @@ interface BankPaymentRecord {
 
 interface TransactionFilters {
   type: 'money-in' | 'money-out' | '';
-  date_range: {
-    start: string;
-    end: string;
-  };
+  date_range: DateRangeFilterValue;
 }
 
 const FILTER_OPTIONS = [
@@ -121,11 +134,12 @@ export function BankPaymentRecords() {
       if (filters.type) {
         query = query.eq('type', filters.type);
       }
-      if (filters.date_range?.start) {
-        query = query.gte('date', filters.date_range.start);
+      const dateBounds = getDateQueryBounds(filters.date_range);
+      if (dateBounds?.from) {
+        query = query.gte('date', dateBounds.from);
       }
-      if (filters.date_range?.end) {
-        query = query.lte('date', filters.date_range.end);
+      if (dateBounds?.to) {
+        query = query.lt('date', dateBounds.to);
       }
 
       if (search) {
@@ -213,106 +227,85 @@ export function BankPaymentRecords() {
     }
   };
 
+  const money = (v: number) => formatMoney(v, businessProfile?.preferred_currency);
+  const activeFilterCount = Object.keys(filters).length;
+
+  const FlowBadge = ({ type }: { type: string }) => (
+    <Badge tone={type === 'money-in' ? 'success' : 'danger'} dot>
+      {type === 'money-in' ? 'Money in' : 'Money out'}
+    </Badge>
+  );
+
   const RecordListItem = ({ record }: { record: BankPaymentRecord }) => (
-    <div className="bg-white rounded-lg shadow-sm p-4 space-y-2">
-      <div className="flex justify-between items-start">
-        <div>
-          <div className="text-sm text-gray-500">
-            {format(new Date(record.date), 'MMM d, yyyy')}
-          </div>
-          <div className="font-medium">{record.beneficiary_name || 'N/A'}</div>
-          {record.description && (
-            <div className="text-sm text-gray-600">{record.description}</div>
-          )}
-        </div>
-        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-          record.type === 'money-in'
-            ? 'bg-green-100 text-green-800'
-            : 'bg-red-100 text-red-800'
-        }`}>
-          {record.type === 'money-in' ? 'Money In' : 'Money Out'}
+    <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-card">
+      <div className="flex items-start gap-3">
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${record.type === 'money-in' ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'}`}>
+          {record.type === 'money-in' ? <ArrowDownRight className="h-5 w-5" /> : <ArrowUpRight className="h-5 w-5" />}
         </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-gray-900">{record.beneficiary_name || 'N/A'}</p>
+          <p className="text-xs text-gray-500">{format(new Date(record.date), 'MMM d, yyyy')}</p>
+        </div>
+        <p className={`tabular text-sm font-semibold ${record.type === 'money-in' ? 'text-emerald-600' : 'text-gray-900'}`}>
+          {record.type === 'money-in' ? '+' : '−'}{money(record.amount)}
+        </p>
       </div>
-      <div className="flex justify-between items-center pt-2 border-t border-gray-100">
-        <div className="text-sm font-medium">
-          {formatCurrency(record.amount)} {businessProfile?.preferred_currency}
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => handleCreateTransaction(record)}
-            className="inline-flex items-center text-sm text-primary-600 hover:text-primary-700"
-          >
-            Create {record.type === 'money-in' ? 'Sale' : 'Expense'}
-            <ArrowRight className="h-4 w-4 ml-1" />
-          </button>
-          <button
-            onClick={() => handleDelete(record)}
-            className="text-red-600 hover:text-red-900"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </div>
+      {record.description && <p className="mt-3 line-clamp-2 text-sm text-gray-600">{record.description}</p>}
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
+        <Button variant="soft" size="sm" iconRight={ArrowRight} onClick={() => handleCreateTransaction(record)}>
+          Create {record.type === 'money-in' ? 'sale' : 'expense'}
+        </Button>
+        <IconButton icon={Trash2} label="Delete record" size="sm" tone="danger" onClick={() => handleDelete(record)} />
       </div>
     </div>
   );
 
   if (!businessProfile) {
+    if (loading) return <PageLoader />;
     return (
-      <div className="text-center py-12">
-        <h2 className="text-base font-semibold text-primary-600">No Business Profile</h2>
-        <p className="mt-2 text-sm text-gray-500">Please set up your business profile first.</p>
-      </div>
+      <Card>
+        <EmptyState
+          title="No business profile"
+          description="Please set up your business profile first."
+          action={<ButtonLink to="/settings">Go to settings</ButtonLink>}
+        />
+      </Card>
     );
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Mobile Header */}
-      <div className="sm:hidden px-4">
-        <h1 className="text-2xl font-bold mb-2">Bank Payment Records</h1>
-        <p className="text-sm text-gray-600 mb-4">
-          Upload bank statements to track money movement and convert records into sales and expenses.
-        </p>
-        <div className="space-y-4">
-          <div className="relative">
-            <input
-              type="search"
-              placeholder="Search records..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-gray-50 border-0 rounded-lg py-3 pl-4 pr-4 text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-primary-500"
+    <div className="space-y-5 sm:space-y-6">
+      <PageHeader
+        title="Bank Records"
+        description="Upload bank statements to track money movement and turn records into sales and expenses."
+        actions={
+          <div className="hidden sm:block">
+            <BankStatementUpload
+              businessId={businessProfile.id}
+              onSuccess={loadRecords}
+              className={buttonClass('primary', 'md', 'mb-0 cursor-pointer')}
             />
           </div>
-          <BankStatementUpload
-            businessId={businessProfile.id}
-            onSuccess={loadRecords}
-            className="w-full bg-primary-600 text-white rounded-lg py-3 font-medium hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-            showDownloadButton={false}
-          />
-          <button
-            onClick={() => setShowFilters(true)}
-            className="w-full flex items-center justify-between px-4 py-3 bg-white rounded-lg border border-gray-200"
-          >
-            <span className="font-medium">Filters</span>
-            <span className="text-gray-400">›</span>
-          </button>
-        </div>
-      </div>
+        }
+      />
 
-      {/* Desktop Header */}
-      <div className="hidden sm:block">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1>Bank Payment Records</h1>
-            <p className="mt-1 text-sm text-gray-600">
-              Upload bank statements to track money movement and convert records into sales and expenses.
-            </p>
-          </div>
-          <BankStatementUpload
-            businessId={businessProfile.id}
-            onSuccess={loadRecords}
-            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-          />
+      {/* Mobile toolbar */}
+      <div className="space-y-3 sm:hidden">
+        <BankStatementUpload
+          businessId={businessProfile.id}
+          onSuccess={loadRecords}
+          className={buttonClass('primary', 'md', 'mb-0 w-full cursor-pointer')}
+          showDownloadButton={false}
+        />
+        <div className="flex gap-2">
+          <SearchInput value={search} onChange={setSearch} placeholder="Search records…" className="flex-1" />
+          <Button variant="secondary" icon={Filter} onClick={() => setShowFilters(true)} className="relative shrink-0 px-3" aria-label="Filters">
+            {activeFilterCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-semibold text-white">
+                {activeFilterCount}
+              </span>
+            )}
+          </Button>
         </div>
       </div>
 
@@ -328,25 +321,21 @@ export function BankPaymentRecords() {
       </div>
 
       {/* Mobile Record List */}
-      <div className="sm:hidden px-4 space-y-4">
+      <div className="space-y-3 sm:hidden">
         {loading ? (
-          <div className="space-y-4">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="bg-white rounded-lg shadow-sm p-4 animate-pulse">
-                <div className="h-4 bg-gray-200 rounded w-1/4 mb-2"></div>
-                <div className="h-6 bg-gray-200 rounded w-3/4 mb-4"></div>
-                <div className="h-4 bg-gray-200 rounded w-full"></div>
-              </div>
-            ))}
-          </div>
-        ) : records.length === 0 ? (
-          <div className="text-center py-12 bg-white rounded-lg">
-            <p className="text-gray-500">No records found</p>
-          </div>
-        ) : (
-          records.map(record => (
-            <RecordListItem key={record.id} record={record} />
+          [...Array(3)].map((_, i) => (
+            <div key={i} className="rounded-2xl border border-gray-100 bg-white p-4 shadow-card">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="mt-2 h-3 w-1/3" />
+              <Skeleton className="mt-4 h-3 w-full" />
+            </div>
           ))
+        ) : records.length === 0 ? (
+          <Card>
+            <EmptyState icon={Landmark} title="No records yet" description="Upload a bank statement (CSV, Excel or PDF) to get started." />
+          </Card>
+        ) : (
+          records.map(record => <RecordListItem key={record.id} record={record} />)
         )}
 
         <MobileDataControls
@@ -373,52 +362,38 @@ export function BankPaymentRecords() {
               key: 'type',
               title: 'Type',
               sortable: true,
-              render: (value: string) => (
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                  value === 'money-in'
-                    ? 'bg-green-100 text-green-800'
-                    : 'bg-red-100 text-red-800'
-                }`}>
-                  {value === 'money-in' ? 'Money In' : 'Money Out'}
-                </span>
-              )
+              render: (value: string) => <FlowBadge type={value} />
             },
             {
               key: 'beneficiary_name',
-              title: 'Beneficiary/Recipient',
-              render: (value: string | null) => value || 'N/A'
+              title: 'Beneficiary / Recipient',
+              render: (value: string | null) => <span className="font-medium text-gray-900">{value || 'N/A'}</span>
             },
             {
               key: 'description',
               title: 'Description',
-              render: (value: string) => value || 'N/A'
+              render: (value: string) => <div className="max-w-[16rem] truncate">{value || 'N/A'}</div>
             },
             {
               key: 'amount',
               title: 'Amount',
               sortable: true,
-              render: (value: number) => (
-                `${formatCurrency(value)} ${businessProfile?.preferred_currency}`
+              align: 'right' as const,
+              render: (value: number, record: BankPaymentRecord) => (
+                <span className={`tabular font-semibold ${record.type === 'money-in' ? 'text-emerald-600' : 'text-gray-900'}`}>
+                  {record.type === 'money-in' ? '+' : '−'}{money(value)}
+                </span>
               )
             },
             {
               key: 'id',
               title: 'Actions',
               render: (_: string, record: BankPaymentRecord) => (
-                <div className="flex justify-end gap-2">
-                  <button
-                    onClick={() => handleCreateTransaction(record)}
-                    className="inline-flex items-center text-sm text-primary-600 hover:text-primary-700"
-                  >
-                    Create {record.type === 'money-in' ? 'Sale' : 'Expense'}
-                    <ArrowRight className="h-4 w-4 ml-1" />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(record)}
-                    className="text-red-600 hover:text-red-900"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                <div className="flex items-center justify-end gap-1">
+                  <Button variant="soft" size="sm" iconRight={ArrowRight} onClick={() => handleCreateTransaction(record)}>
+                    Create {record.type === 'money-in' ? 'sale' : 'expense'}
+                  </Button>
+                  <IconButton icon={Trash2} label="Delete record" size="sm" tone="danger" onClick={() => handleDelete(record)} />
                 </div>
               )
             }
@@ -433,94 +408,90 @@ export function BankPaymentRecords() {
           onPerPageChange={setPerPage}
           onSearchChange={setSearch}
           onSort={setSort}
+          searchPlaceholder="Search records…"
+          loading={loading}
+          emptyTitle="No records yet"
+          emptyDescription="Upload a bank statement (CSV, Excel or PDF) to get started."
         />
       </div>
 
-      {/* Mobile Filters Modal */}
-      {showFilters && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50 sm:hidden">
-          <div className="bg-white rounded-lg shadow-xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-4 border-b">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium">Filters</h3>
-                <button
-                  onClick={() => setShowFilters(false)}
-                  className="text-gray-400 hover:text-gray-500"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-            <div className="p-4">
-              <FilterBar
-                filters={filters}
-                options={FILTER_OPTIONS}
-                onFilterChange={setFilter}
-                onFilterRemove={removeFilter}
-                onFiltersClear={clearFilters}
-              />
-            </div>
-            <div className="p-4 border-t">
-              <button
-                onClick={() => setShowFilters(false)}
-                className="w-full bg-primary-600 text-white rounded-lg py-3 font-medium"
-              >
-                Apply Filters
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Mobile Filters Sheet */}
+      <Modal
+        open={showFilters}
+        onClose={() => setShowFilters(false)}
+        title="Filters"
+        footer={<Button fullWidth onClick={() => setShowFilters(false)}>Show results</Button>}
+      >
+        <FilterBar
+          bare
+          filters={filters}
+          options={FILTER_OPTIONS}
+          onFilterChange={setFilter}
+          onFilterRemove={removeFilter}
+          onFiltersClear={clearFilters}
+        />
+      </Modal>
 
       {/* Inventory Form Modal */}
-      {showInventoryForm && selectedRecord && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
-            <InventoryForm
-              onClose={() => {
-                setShowInventoryForm(false);
-                setSelectedRecord(null);
-              }}
-              onSuccess={handleInventorySuccess}
-              initialData={{
-                name: selectedRecord.description,
-                type: 'service',
-                selling_price: selectedRecord.amount
-              }}
-            />
-          </div>
-        </div>
-      )}
+      <Modal
+        open={showInventoryForm && !!selectedRecord}
+        onClose={() => {
+          setShowInventoryForm(false);
+          setSelectedRecord(null);
+        }}
+        size="lg"
+      >
+        {selectedRecord && (
+          <InventoryForm
+            onClose={() => {
+              setShowInventoryForm(false);
+              setSelectedRecord(null);
+            }}
+            onSuccess={handleInventorySuccess}
+            initialData={{
+              name: selectedRecord.description,
+              type: 'service',
+              selling_price: selectedRecord.amount
+            }}
+          />
+        )}
+      </Modal>
 
       {/* Transaction Form Modal */}
-      {showTransactionForm && selectedRecord && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6">
-            <TransactionForm
-              type={selectedRecord.type === 'money-in' ? 'sale' : 'expense'}
-              onClose={() => {
-                setShowTransactionForm(false);
-                setSelectedRecord(null);
-                setCreatedItem(null);
-              }}
-              onSuccess={handleTransactionSuccess}
-              initialData={{
-                date: format(new Date(selectedRecord.date), 'yyyy-MM-dd'),
-                items: createdItem ? [{
-                  ...createdItem,
-                  quantity_selected: 1,
-                  subtotal: createdItem.selling_price
-                }] : [],
-                contact_name: selectedRecord.beneficiary_name,
-                payment_method: 'bank_transfer',
-                payment_status: 'paid',
-                amount_paid: selectedRecord.amount,
-                skipItemSelection: true
-              }}
-            />
-          </div>
-        </div>
-      )}
+      <Modal
+        open={showTransactionForm && !!selectedRecord}
+        onClose={() => {
+          setShowTransactionForm(false);
+          setSelectedRecord(null);
+          setCreatedItem(null);
+        }}
+        size="xl"
+      >
+        {selectedRecord && (
+          <TransactionForm
+            type={selectedRecord.type === 'money-in' ? 'sale' : 'expense'}
+            onClose={() => {
+              setShowTransactionForm(false);
+              setSelectedRecord(null);
+              setCreatedItem(null);
+            }}
+            onSuccess={handleTransactionSuccess}
+            initialData={{
+              date: format(new Date(selectedRecord.date), 'yyyy-MM-dd'),
+              items: createdItem ? [{
+                ...createdItem,
+                quantity_selected: 1,
+                subtotal: createdItem.selling_price
+              }] : [],
+              contact_name: selectedRecord.beneficiary_name,
+              payment_method: 'bank_transfer',
+              payment_status: 'paid',
+              amount_paid: selectedRecord.amount,
+              skipItemSelection: true
+            }}
+          />
+        )}
+      </Modal>
     </div>
   );
 }

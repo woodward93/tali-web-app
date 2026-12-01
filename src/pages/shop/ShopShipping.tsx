@@ -4,7 +4,7 @@ import { useShop } from '../../hooks/useShop';
 import { useCart } from '../../hooks/useCart';
 import { formatCurrency } from '../../lib/format';
 import { supabase } from '../../lib/supabase';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft, Check } from '../../components/ui/icons';
 import { toast } from 'sonner';
 
 interface ShippingMethod {
@@ -213,7 +213,7 @@ export function ShopShipping() {
             <p className="text-gray-500 mb-8">Your cart is empty</p>
             <Link
               to="../products"
-              className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-primary-600 bg-primary-50 hover:bg-primary-100"
+              className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-xl text-primary-600 bg-primary-50 hover:bg-primary-100"
             >
               <ArrowLeft className="h-4 w-4 mr-2" />
               Continue Shopping
@@ -257,8 +257,8 @@ export function ShopShipping() {
               <div className="space-y-4">
                 {[...Array(3)].map((_, i) => (
                   <div key={i} className="border border-gray-200 rounded-lg p-4 animate-pulse">
-                    <div className="h-4 bg-gray-200 rounded w-1/3 mb-2"></div>
-                    <div className="h-3 bg-gray-200 rounded w-1/4"></div>
+                    <div className="h-4 bg-gray-100 rounded w-1/3 mb-2"></div>
+                    <div className="h-3 bg-gray-100 rounded w-1/4"></div>
                   </div>
                 ))}
               </div>
@@ -322,7 +322,7 @@ export function ShopShipping() {
             <button
               onClick={initializePaystackPayment}
               disabled={!selectedShipping || processingPayment}
-              className="w-full mt-6 rounded-md border border-transparent bg-primary-600 px-4 py-3 text-base font-medium text-white shadow-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full mt-6 rounded-xl border border-transparent bg-primary-600 px-4 py-3 text-base font-medium text-white shadow-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {processingPayment ? 'Processing Payment...' : 'Proceed to payment'}
             </button>
@@ -338,12 +338,12 @@ export function ShopShipping() {
                 {cartItems.map((item) => (
                   <div key={item.id} className="flex items-center space-x-4">
                     <div className="flex-shrink-0">
-                      <div className="h-12 w-12 rounded-md object-cover object-center bg-gray-200 flex items-center justify-center">
+                      <div className="h-12 w-12 rounded-xl object-cover object-center bg-gray-100 flex items-center justify-center">
                         {item.image ? (
                           <img
                             src={item.image}
                             alt={item.name}
-                            className="h-full w-full rounded-md object-cover object-center"
+                            className="h-full w-full rounded-xl object-cover object-center"
                           />
                         ) : (
                           <span className="text-gray-400 text-xs">No image</span>

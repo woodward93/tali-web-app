@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Upload, Loader2 } from 'lucide-react';
+import { Upload, Loader2 } from './ui/icons';
 import { toast } from 'sonner';
 
 interface BankStatementUploadProps {
@@ -76,13 +76,13 @@ export function BankStatementUpload({ businessId, onSuccess, className }: BankSt
 
   return (
     <label className={`cursor-pointer ${className || 'w-full sm:w-auto inline-flex items-center justify-center px-4 py-2 border rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50'}`}>
-      <div className="flex items-center justify-center w-full">
+      <div className="flex w-full items-center justify-center gap-2">
         {loading ? (
-          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          <Loader2 className="h-[18px] w-[18px] animate-spin" />
         ) : (
-          <Upload className="h-4 w-4 mr-2" />
+          <Upload className="h-[18px] w-[18px]" />
         )}
-        <span>{loading ? 'Processing...' : 'Upload Statement'}</span>
+        <span>{loading ? 'Processing…' : 'Upload statement'}</span>
       </div>
       <input
         type="file"

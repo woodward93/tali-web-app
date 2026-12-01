@@ -1,30 +1,65 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Card,
-  Title,
-  Text,
-  Badge,
-} from '@tremor/react';
-import { 
-  DollarSign,
-  Wallet,
-  Package,
-  Users,
-  AlertTriangle,
-  ArrowRight
-} from 'lucide-react';
-import { format, subMonths, startOfYear, isAfter } from 'date-fns';
-import { toast } from 'sonner';
+import { useState, useEffect, useMemo } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  format,
+  subMonths,
+  startOfYear,
+  isAfter,
+  startOfMonth,
+  differenceInCalendarMonths,
+  addMonths,
+} from 'date-fns';
+import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
-import { formatCurrency } from '../lib/format';
+import { formatCompact, formatCurrency, formatMoney } from '../lib/format';
 import type { Transaction } from '../types';
+import {
+  Avatar,
+  Badge,
+  ButtonLink,
+  Card,
+  Money,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  SegmentedControl,
+  Skeleton,
+  StatCard,
+  StatusBadge,
+  TableCard,
+  buttonClass,
+} from '../components/ui';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Coins,
+  FileText,
+  Package,
+  Plus,
+  Receipt,
+  Users,
+  Wallet,
+  ChartLine,
+} from '../components/ui/icons';
+import type { IconComponent } from '../components/ui/icons';
+import { ChartTooltip } from '../components/ui/ChartTooltip';
 
 type DateRange = '1M' | '3M' | '6M' | 'YTD' | 'ALL';
 
 interface BusinessProfile {
   id: string;
+  name?: string | null;
   preferred_currency: string;
 }
 
@@ -41,12 +76,37 @@ interface CustomerDebt {
   total_owed: number;
 }
 
+type DashboardTransaction = Transaction & { contact?: { name: string } | null };
+
+const RANGE_OPTIONS: { value: DateRange; label: string }[] = [
+  { value: '1M', label: '1M' },
+  { value: '3M', label: '3M' },
+  { value: '6M', label: '6M' },
+  { value: 'YTD', label: 'YTD' },
+  { value: 'ALL', label: 'All' },
+];
+
+const RANGE_LABEL: Record<DateRange, string> = {
+  '1M': 'vs previous 2 weeks',
+  '3M': 'vs previous 6 weeks',
+  '6M': 'vs previous 3 months',
+  YTD: 'vs first half of period',
+  ALL: 'vs first half of period',
+};
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export function Dashboard() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [dateRange, setDateRange] = useState<DateRange>('3M');
   const [businessProfile, setBusinessProfile] = useState<BusinessProfile | null>(null);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [transactions, setTransactions] = useState<DashboardTransaction[]>([]);
   const [lowStockProducts, setLowStockProducts] = useState<LowStockProduct[]>([]);
   const [topDebtors, setTopDebtors] = useState<CustomerDebt[]>([]);
   const [metrics, setMetrics] = useState({
@@ -57,30 +117,31 @@ export function Dashboard() {
     totalSupplierDebt: 0,
     salesGrowth: 0,
     profitMargin: 0,
-    totalOrders: 0
+    totalOrders: 0,
   });
 
   useEffect(() => {
     if (user) {
       loadBusinessProfile();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   useEffect(() => {
     if (businessProfile) {
-      Promise.all([
-        loadTransactions(),
-        loadInventoryMetrics(),
-        loadDebtMetrics()
-      ]);
+      Promise.all([loadTransactions(), loadInventoryMetrics(), loadDebtMetrics()]);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [businessProfile, dateRange]);
+
+  const currency = businessProfile?.preferred_currency;
+  const money = (v: number) => formatMoney(v, currency);
 
   const loadBusinessProfile = async () => {
     try {
       const { data: businesses, error: businessError } = await supabase
         .from('businesses')
-        .select('id, preferred_currency')
+        .select('id, name, preferred_currency')
         .eq('user_id', user?.id);
 
       if (businessError) throw businessError;
@@ -101,10 +162,12 @@ export function Dashboard() {
     try {
       const { data, error } = await supabase
         .from('transactions')
-        .select(`
+        .select(
+          `
           *,
           contact:contacts(name)
-        `)
+        `
+        )
         .eq('business_id', businessProfile!.id)
         .order('date', { ascending: true });
 
@@ -127,12 +190,12 @@ export function Dashboard() {
 
       if (productsError) throw productsError;
 
-      const lowStock = (products || []).filter(p => p.quantity <= 3);
+      const lowStock = (products || []).filter((p) => p.quantity <= 3);
       setLowStockProducts(lowStock);
 
-      setMetrics(prev => ({
+      setMetrics((prev) => ({
         ...prev,
-        totalProducts: products?.length || 0
+        totalProducts: products?.length || 0,
       }));
     } catch (err) {
       console.error('Error loading inventory metrics:', err);
@@ -144,12 +207,14 @@ export function Dashboard() {
     try {
       const { data: customerDebts, error: customerDebtsError } = await supabase
         .from('transactions')
-        .select(`
+        .select(
+          `
           contact_id,
           contact:contacts(name),
           total,
           amount_paid
-        `)
+        `
+        )
         .eq('business_id', businessProfile!.id)
         .eq('type', 'sale')
         .neq('payment_status', 'paid');
@@ -158,12 +223,14 @@ export function Dashboard() {
 
       const { data: supplierDebts, error: supplierDebtsError } = await supabase
         .from('transactions')
-        .select(`
+        .select(
+          `
           contact_id,
           contact:contacts(name),
           total,
           amount_paid
-        `)
+        `
+        )
         .eq('business_id', businessProfile!.id)
         .eq('type', 'expense')
         .neq('payment_status', 'paid');
@@ -181,13 +248,14 @@ export function Dashboard() {
       );
 
       const debtorMap = new Map<string, CustomerDebt>();
-      customerDebts?.forEach(t => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      customerDebts?.forEach((t: any) => {
         const existing = debtorMap.get(t.contact_id) || {
           contact_id: t.contact_id,
-          contact_name: t.contact.name,
-          total_owed: 0
+          contact_name: t.contact?.name ?? 'Unknown',
+          total_owed: 0,
         };
-        existing.total_owed += (t.total - (t.amount_paid || 0));
+        existing.total_owed += t.total - (t.amount_paid || 0);
         debtorMap.set(t.contact_id, existing);
       });
 
@@ -196,10 +264,10 @@ export function Dashboard() {
         .slice(0, 5);
 
       setTopDebtors(topDebtors);
-      setMetrics(prev => ({
+      setMetrics((prev) => ({
         ...prev,
         totalCustomerDebt,
-        totalSupplierDebt
+        totalSupplierDebt,
       }));
     } catch (err) {
       console.error('Error loading debt metrics:', err);
@@ -227,206 +295,491 @@ export function Dashboard() {
 
   const processTransactionData = (transactions: Transaction[]) => {
     const rangeStart = getDateRangeStart();
-    const filteredTransactions = transactions.filter(t => 
-      isAfter(new Date(t.date), rangeStart)
-    );
+    const filteredTransactions = transactions.filter((t) => isAfter(new Date(t.date), rangeStart));
 
-    const sales = filteredTransactions.filter(t => t.type === 'sale');
-    const expenses = filteredTransactions.filter(t => t.type === 'expense');
+    const sales = filteredTransactions.filter((t) => t.type === 'sale');
+    const expenses = filteredTransactions.filter((t) => t.type === 'expense');
     const totalSales = sales.reduce((sum, t) => sum + t.total, 0);
     const totalExpenses = expenses.reduce((sum, t) => sum + t.total, 0);
 
     const midPoint = new Date((new Date().getTime() + rangeStart.getTime()) / 2);
     const recentSales = sales
-      .filter(t => isAfter(new Date(t.date), midPoint))
+      .filter((t) => isAfter(new Date(t.date), midPoint))
       .reduce((sum, t) => sum + t.total, 0);
     const previousSales = sales
-      .filter(t => !isAfter(new Date(t.date), midPoint))
+      .filter((t) => !isAfter(new Date(t.date), midPoint))
       .reduce((sum, t) => sum + t.total, 0);
-    const salesGrowth = previousSales > 0 
-      ? ((recentSales - previousSales) / previousSales) * 100 
-      : 0;
+    const salesGrowth =
+      previousSales > 0 ? ((recentSales - previousSales) / previousSales) * 100 : 0;
 
-    const profitMargin = totalSales > 0 
-      ? ((totalSales - totalExpenses) / totalSales) * 100 
-      : 0;
+    const profitMargin = totalSales > 0 ? ((totalSales - totalExpenses) / totalSales) * 100 : 0;
 
-    setMetrics(prev => ({
+    setMetrics((prev) => ({
       ...prev,
       totalSales,
       totalExpenses,
       salesGrowth,
       profitMargin,
-      totalOrders: sales.length
+      totalOrders: sales.length,
     }));
 
     setLoading(false);
   };
 
+  /* ----------------------------- Derived data ----------------------------- */
+
+  // Monthly sales vs expenses for the selected range (max 12 bars)
+  const cashFlow = useMemo(() => {
+    const now = new Date();
+    let start = startOfMonth(getDateRangeStart());
+    if (dateRange === 'ALL') {
+      const first = transactions[0] ? startOfMonth(new Date(transactions[0].date)) : startOfMonth(now);
+      start = first;
+    }
+    let months = differenceInCalendarMonths(now, start) + 1;
+    if (months > 12) {
+      start = startOfMonth(subMonths(now, 11));
+      months = 12;
+    }
+    if (months < 1) months = 1;
+    const buckets = Array.from({ length: months }, (_, i) => {
+      const d = addMonths(start, i);
+      return { key: format(d, 'yyyy-MM'), month: format(d, 'MMM'), sales: 0, expenses: 0 };
+    });
+    const index = new Map(buckets.map((b, i) => [b.key, i]));
+    transactions.forEach((t) => {
+      const i = index.get(format(new Date(t.date), 'yyyy-MM'));
+      if (i === undefined) return;
+      if (t.type === 'sale') buckets[i].sales += t.total;
+      else buckets[i].expenses += t.total;
+    });
+    return buckets;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [transactions, dateRange]);
+
+  const recentTransactions = useMemo(
+    () =>
+      [...transactions]
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+        .slice(0, 6),
+    [transactions]
+  );
+
+  const netProfit = metrics.totalSales - metrics.totalExpenses;
+
+  /* -------------------------------- Render -------------------------------- */
+
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
+
+  const businessName = businessProfile?.name;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <Title>Dashboard</Title>
-        <div className="flex gap-2">
-          {(['1M', '3M', '6M', 'YTD', 'ALL'] as DateRange[]).map(range => (
-            <button
-              key={range}
-              onClick={() => setDateRange(range)}
-              className={`px-3 py-1 text-sm rounded-md ${
-                dateRange === range
-                  ? 'bg-primary-500 text-white'
-                  : 'bg-white text-gray-700 hover:bg-gray-50'
-              }`}
-            >
-              {range}
-            </button>
-          ))}
+      <PageHeader
+        title={`${greeting()}${businessName ? `, ${businessName}` : ''}`}
+        description="Here's what's happening with your business."
+        actions={
+          <SegmentedControl<DateRange>
+            options={RANGE_OPTIONS}
+            value={dateRange}
+            onChange={setDateRange}
+          />
+        }
+      />
+
+      {/* Quick actions */}
+      <div className="scrollbar-none -mx-4 flex gap-3 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-4 sm:px-0">
+        <QuickAction to="/transactions?new=sale" icon={Receipt} label="New sale" tone="primary" />
+        <QuickAction to="/transactions?new=expense" icon={Wallet} label="Record expense" />
+        <QuickAction to="/documents" icon={FileText} label="Create invoice" />
+        <QuickAction to="/inventory?new=1" icon={Package} label="Add product" />
+      </div>
+
+      {/* KPI cards */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <StatCard
+          icon={Coins}
+          tone="primary"
+          label="Total sales"
+          value={<Money value={formatCurrency(metrics.totalSales)} currency={currency} />}
+          trend={metrics.salesGrowth}
+          trendLabel={RANGE_LABEL[dateRange]}
+        />
+        <StatCard
+          icon={Wallet}
+          label="Total expenses"
+          value={<Money value={formatCurrency(metrics.totalExpenses)} currency={currency} />}
+          hint={`${metrics.profitMargin.toFixed(1)}% profit margin`}
+        />
+        <StatCard
+          icon={Package}
+          label="Products in stock"
+          value={metrics.totalProducts.toLocaleString()}
+          hint={
+            lowStockProducts.length > 0 ? (
+              <span className="font-medium text-amber-600">
+                {lowStockProducts.length} item{lowStockProducts.length === 1 ? '' : 's'} low on stock
+              </span>
+            ) : (
+              'All items well stocked'
+            )
+          }
+        />
+        <StatCard
+          icon={Users}
+          label="Outstanding balance"
+          value={<Money value={formatCurrency(metrics.totalCustomerDebt)} currency={currency} />}
+          hint={
+            metrics.totalSupplierDebt > 0
+              ? `You owe suppliers ${money(metrics.totalSupplierDebt)}`
+              : 'Owed by customers'
+          }
+        />
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        {/* Left column */}
+        <div className="space-y-6 xl:col-span-2">
+          {/* Cash flow */}
+          <Card>
+            <CardHeader
+              title="Cash flow"
+              description="Sales vs. expenses for the selected period"
+              action={
+                <div className="hidden items-center gap-4 text-xs text-gray-500 sm:flex">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-primary-600" /> Sales
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-primary-200" /> Expenses
+                  </span>
+                </div>
+              }
+            />
+            <div className="mt-5 grid gap-2 rounded-xl border border-gray-100 bg-gray-50/60 p-3 sm:grid-cols-3 sm:gap-3 sm:p-4">
+              <MiniStat label="Sales" value={<Money value={formatCurrency(metrics.totalSales)} currency={currency} />} />
+              <MiniStat label="Expenses" value={<Money value={formatCurrency(metrics.totalExpenses)} currency={currency} />} />
+              <MiniStat
+                label="Net profit"
+                value={money(netProfit)}
+                className={netProfit >= 0 ? 'text-emerald-600' : 'text-red-600'}
+              />
+            </div>
+            {transactions.length === 0 ? (
+              <EmptyState
+                icon={ChartLine}
+                title="No activity yet"
+                description="Record your first sale or expense to see your cash flow here."
+              />
+            ) : (
+              <div className="-ml-2 mt-6 h-64 sm:h-72">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={cashFlow} barGap={4} barCategoryGap="28%">
+                    <CartesianGrid vertical={false} stroke="#F1F2F4" strokeDasharray="4 4" />
+                    <XAxis
+                      dataKey="month"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: '#9CA3AF', fontSize: 12 }}
+                      dy={8}
+                    />
+                    <YAxis
+                      axisLine={false}
+                      tickLine={false}
+                      width={48}
+                      tick={{ fill: '#9CA3AF', fontSize: 12 }}
+                      tickFormatter={formatCompact}
+                    />
+                    <Tooltip
+                      cursor={{ fill: '#F5F6F8', radius: 8 }}
+                      content={<ChartTooltip currency={currency} />}
+                    />
+                    <Bar dataKey="sales" name="Sales" fill="#0052CC" radius={[6, 6, 0, 0]} maxBarSize={28} />
+                    <Bar dataKey="expenses" name="Expenses" fill="#99C2FF" radius={[6, 6, 0, 0]} maxBarSize={28} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </Card>
+
+          {/* Recent transactions */}
+          <TableCard
+            header={
+              <CardHeader
+                title="Recent transactions"
+                description="Your latest sales and expenses"
+                action={
+                  <ButtonLink to="/transactions" variant="secondary" size="sm">
+                    View all
+                  </ButtonLink>
+                }
+              />
+            }
+          >
+            {recentTransactions.length === 0 ? (
+              <EmptyState
+                icon={Receipt}
+                title="No transactions yet"
+                description="Your latest sales and expenses will show up here."
+                action={
+                  <ButtonLink to="/transactions?new=sale" icon={Plus}>
+                    Record a sale
+                  </ButtonLink>
+                }
+              />
+            ) : (
+              <>
+                {/* Mobile list */}
+                <ul className="divide-y divide-gray-100 sm:hidden">
+                  {recentTransactions.map((t) => (
+                    <li key={t.id} className="flex items-center gap-3 px-5 py-3.5">
+                      <Avatar name={t.contact?.name || 'N/A'} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-gray-900">
+                          {t.contact?.name || 'N/A'}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {format(new Date(t.date), 'MMM d, yyyy')} ·{' '}
+                          {t.type === 'sale' ? 'Sale' : 'Expense'}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p
+                          className={`tabular text-sm font-semibold ${
+                            t.type === 'sale' ? 'text-gray-900' : 'text-red-600'
+                          }`}
+                        >
+                          {t.type === 'expense' ? '−' : ''}
+                          {money(t.total)}
+                        </p>
+                        <StatusBadge status={t.payment_status} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {/* Desktop table */}
+                <table className="hidden sm:table">
+                  <thead>
+                    <tr>
+                      <th>Contact</th>
+                      <th>Type</th>
+                      <th className="text-right">Amount</th>
+                      <th>Status</th>
+                      <th>Date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentTransactions.map((t) => (
+                      <tr key={t.id} className="hover:bg-gray-50/60">
+                        <td>
+                          <div className="flex items-center gap-3">
+                            <Avatar name={t.contact?.name || 'N/A'} size="sm" />
+                            <span className="font-medium text-gray-900">{t.contact?.name || 'N/A'}</span>
+                          </div>
+                        </td>
+                        <td>
+                          <StatusBadge status={t.type} label={t.type === 'sale' ? 'Sale' : 'Expense'} />
+                        </td>
+                        <td className="tabular text-right font-semibold text-gray-900">{money(t.total)}</td>
+                        <td>
+                          <StatusBadge status={t.payment_status} />
+                        </td>
+                        <td>{format(new Date(t.date), 'MMM d, yyyy')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
+          </TableCard>
+        </div>
+
+        {/* Right column */}
+        <div className="space-y-6">
+          <Card>
+            <CardHeader
+              title="Follow-up"
+              description={
+                topDebtors.length > 0
+                  ? `${topDebtors.length} customer${topDebtors.length === 1 ? '' : 's'} with unpaid balances`
+                  : 'Customers with unpaid balances'
+              }
+              action={
+                <Link
+                  to="/transactions"
+                  className="text-sm font-medium text-primary-600 hover:text-primary-700"
+                >
+                  Manage
+                </Link>
+              }
+            />
+            {topDebtors.length === 0 ? (
+              <EmptyState
+                className="py-8"
+                icon={Users}
+                title="All caught up"
+                description="No customer owes you money right now."
+              />
+            ) : (
+              <ul className="mt-4 space-y-2">
+                {topDebtors.map((debtor) => (
+                  <li
+                    key={debtor.contact_id}
+                    className="flex items-center gap-3 rounded-xl border border-gray-100 p-3"
+                  >
+                    <Avatar name={debtor.contact_name} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-gray-900">{debtor.contact_name}</p>
+                      <p className="tabular text-sm font-semibold text-gray-900">{money(debtor.total_owed)}</p>
+                    </div>
+                    <Badge tone="danger">Owing</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="Low stock"
+              description="Products with 3 or fewer units left"
+              action={
+                <Link
+                  to="/inventory"
+                  className="text-sm font-medium text-primary-600 hover:text-primary-700"
+                >
+                  Inventory
+                </Link>
+              }
+            />
+            {lowStockProducts.length === 0 ? (
+              <EmptyState
+                className="py-8"
+                icon={Package}
+                title="Stock looks healthy"
+                description="We'll flag products here when they run low."
+              />
+            ) : (
+              <ul className="mt-4 divide-y divide-gray-100">
+                {lowStockProducts.slice(0, 6).map((product) => (
+                  <li key={product.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                        product.quantity === 0 ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'
+                      }`}
+                    >
+                      <AlertTriangle className="h-[18px] w-[18px]" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-gray-900">{product.name}</p>
+                      {product.sku && <p className="truncate text-xs text-gray-500">SKU: {product.sku}</p>}
+                    </div>
+                    <Badge tone={product.quantity === 0 ? 'danger' : 'warning'}>
+                      {product.quantity === 0 ? 'Out of stock' : `${product.quantity} left`}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {lowStockProducts.length > 6 && (
+              <Link
+                to="/inventory"
+                className={buttonClass('secondary', 'sm', 'mt-4 w-full')}
+              >
+                View {lowStockProducts.length - 6} more
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
+          </Card>
         </div>
       </div>
+    </div>
+  );
+}
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="p-6 bg-gradient-to-br from-rose-50 to-rose-100">
-          <div className="flex items-center gap-4">
-            <div className="flex-shrink-0 p-3 bg-rose-500 bg-opacity-10 rounded-full">
-              <DollarSign className="h-6 w-6 text-rose-500" />
-            </div>
-            <div>
-              <Text className="text-sm font-medium text-rose-600">Total Sales</Text>
-              <Text className="text-2xl font-bold text-rose-900">
-                {formatCurrency(metrics.totalSales)} {businessProfile?.preferred_currency}
-              </Text>
-            </div>
-          </div>
-          <Text className="mt-4 text-sm text-rose-600">
-            {metrics.salesGrowth >= 0 ? '+' : ''}{metrics.salesGrowth.toFixed(1)}% from previous period
-          </Text>
+/* -------------------------------------------------------------------------- */
+
+function QuickAction({
+  to,
+  icon: Icon,
+  label,
+  tone = 'default',
+}: {
+  to: string;
+  icon: IconComponent;
+  label: string;
+  tone?: 'default' | 'primary';
+}) {
+  return (
+    <Link
+      to={to}
+      className={`group flex min-w-[9.5rem] shrink-0 items-center gap-3 rounded-2xl border p-3 pr-4 shadow-card transition-all hover:-translate-y-0.5 hover:shadow-card-hover sm:min-w-0 ${
+        tone === 'primary'
+          ? 'border-primary-600 bg-primary-600 text-white'
+          : 'border-gray-100 bg-white text-gray-900'
+      }`}
+    >
+      <span
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+          tone === 'primary' ? 'bg-white/15 text-white' : 'bg-primary-50 text-primary-600'
+        }`}
+      >
+        <Icon className="h-5 w-5" />
+      </span>
+      <span className="text-sm font-semibold">{label}</span>
+      <Plus
+        className={`ml-auto hidden h-4 w-4 shrink-0 sm:block ${
+          tone === 'primary' ? 'text-white/70' : 'text-gray-300 group-hover:text-gray-500'
+        }`}
+      />
+    </Link>
+  );
+}
+
+function MiniStat({ label, value, className }: { label: string; value: ReactNode; className?: string }) {
+  return (
+    <div className="flex min-w-0 items-baseline justify-between gap-3 sm:block">
+      <p className="text-xs text-gray-500">{label}</p>
+      <p className={`tabular truncate text-sm font-semibold text-gray-900 sm:mt-0.5 sm:text-base ${className ?? ''}`}>
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <Skeleton className="h-7 w-56" />
+          <Skeleton className="h-4 w-72" />
+        </div>
+        <Skeleton className="h-10 w-64" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Card key={i}>
+            <Skeleton className="h-10 w-10 rounded-xl" />
+            <Skeleton className="mt-4 h-7 w-32" />
+            <Skeleton className="mt-2 h-4 w-24" />
+          </Card>
+        ))}
+      </div>
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="mt-6 h-64 w-full" />
         </Card>
-
-        <Card className="p-6 bg-gradient-to-br from-amber-50 to-amber-100">
-          <div className="flex items-center gap-4">
-            <div className="flex-shrink-0 p-3 bg-amber-500 bg-opacity-10 rounded-full">
-              <Wallet className="h-6 w-6 text-amber-500" />
-            </div>
-            <div>
-              <Text className="text-sm font-medium text-amber-600">Total Expenses</Text>
-              <Text className="text-2xl font-bold text-amber-900">
-                {formatCurrency(metrics.totalExpenses)} {businessProfile?.preferred_currency}
-              </Text>
-            </div>
-          </div>
-          <Text className="mt-4 text-sm text-amber-600">
-            {metrics.profitMargin.toFixed(1)}% profit margin
-          </Text>
-        </Card>
-
-        <Card className="p-6 bg-gradient-to-br from-emerald-50 to-emerald-100">
-          <div className="flex items-center gap-4">
-            <div className="flex-shrink-0 p-3 bg-emerald-500 bg-opacity-10 rounded-full">
-              <Package className="h-6 w-6 text-emerald-500" />
-            </div>
-            <div>
-              <Text className="text-sm font-medium text-emerald-600">Products in Stock</Text>
-              <Text className="text-2xl font-bold text-emerald-900">
-                {metrics.totalProducts}
-              </Text>
-            </div>
-          </div>
-          <Text className="mt-4 text-sm text-emerald-600">
-            {lowStockProducts.length} items low on stock
-          </Text>
-        </Card>
-
-        <Card className="p-6 bg-gradient-to-br from-violet-50 to-violet-100">
-          <div className="flex items-center gap-4">
-            <div className="flex-shrink-0 p-3 bg-violet-500 bg-opacity-10 rounded-full">
-              <Users className="h-6 w-6 text-violet-500" />
-            </div>
-            <div>
-              <Text className="text-sm font-medium text-violet-600">Outstanding Balance</Text>
-              <Text className="text-2xl font-bold text-violet-900">
-                {formatCurrency(metrics.totalCustomerDebt)} {businessProfile?.preferred_currency}
-              </Text>
-            </div>
-          </div>
-          <Text className="mt-4 text-sm text-violet-600">
-            Owed by customers
-          </Text>
+        <Card>
+          <Skeleton className="h-5 w-24" />
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="mt-4 h-14 w-full" />
+          ))}
         </Card>
       </div>
-
-      {lowStockProducts.length > 0 && (
-        <Card>
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-amber-500" />
-              <Title>Low Stock Items</Title>
-            </div>
-            <Link
-              to="/inventory"
-              className="flex items-center gap-1 text-sm text-primary-600 hover:text-primary-700"
-            >
-              Manage Inventory
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-          <div className="space-y-4">
-            {lowStockProducts.map(product => (
-              <div
-                key={product.id}
-                className="flex items-center justify-between p-4 bg-gray-50 rounded-lg"
-              >
-                <div>
-                  <h3 className="font-medium">{product.name}</h3>
-                  {product.sku && (
-                    <p className="text-sm text-gray-500">SKU: {product.sku}</p>
-                  )}
-                </div>
-                <Badge
-                  color={product.quantity === 0 ? "red" : "yellow"}
-                >
-                  {product.quantity === 0 ? 'Out of Stock' : `${product.quantity} left`}
-                </Badge>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {topDebtors.length > 0 && (
-        <Card>
-          <div className="flex items-center justify-between mb-4">
-            <Title>Top Owing Customers</Title>
-            <Link
-              to="/transactions"
-              className="flex items-center gap-1 text-sm text-primary-600 hover:text-primary-700"
-            >
-              Manage Transactions
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-          <div className="space-y-4">
-            {topDebtors.map(debtor => (
-              <div
-                key={debtor.contact_id}
-                className="flex items-center justify-between p-4 bg-gray-50 rounded-lg"
-              >
-                <h3 className="font-medium">{debtor.contact_name}</h3>
-                <p className="font-medium text-red-600">
-                  {formatCurrency(debtor.total_owed)} {businessProfile?.preferred_currency}
-                </p>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
     </div>
   );
 }

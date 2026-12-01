@@ -1,14 +1,31 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Pencil, Trash2, X, Send, Search, Loader2 } from 'lucide-react';
+import { Plus, Trash2, Send, Loader2, Filter, FileText, Receipt } from '../components/ui/icons';
+import {
+  Avatar,
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  EmptyState,
+  IconButton,
+  Modal,
+  PageHeader,
+  PageLoader,
+  SearchInput,
+  Skeleton,
+  StatusBadge,
+} from '../components/ui';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
-import { formatCurrency } from '../lib/format';
+import { formatCurrency, formatMoney, ilikeContains } from '../lib/format';
 import { generatePDF } from '../lib/pdf';
 import { DataTable } from '../components/DataTable';
 import { FilterBar } from '../components/FilterBar';
 import { useFilters } from '../lib/hooks/useFilters';
+import { getDateQueryBounds } from '../lib/dateRanges';
+import type { DateRangeFilterValue } from '../lib/dateRanges';
 import { MobileDataControls } from '../components/MobileDataControls';
 import type { Transaction } from '../types';
 
@@ -35,10 +52,7 @@ interface ReceiptInvoice {
 interface DocumentFilters {
   type: 'receipt' | 'invoice' | '';
   status: 'draft' | 'sent' | 'viewed' | '';
-  date_range: {
-    option: string;
-    customRange: { start: string; end: string };
-  };
+  date_range: DateRangeFilterValue;
 }
 
 interface DocumentPreviewProps {
@@ -79,133 +93,138 @@ const FILTER_OPTIONS = [
 function DocumentPreview({ transaction, business, onClose, onSave, hideCloseButton }: DocumentPreviewProps) {
   const documentType = transaction.payment_status === 'paid' ? 'Receipt' : 'Invoice';
   const [saving, setSaving] = useState(false);
+  const cur = business.preferred_currency;
+  const balance = transaction.total - (transaction.amount_paid || 0);
 
   return (
-    <div className="bg-white p-8 max-w-2xl mx-auto" id="document-preview">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div className="flex items-center gap-4">
-          {business.logo_url ? (
-            <img
-              src={business.logo_url}
-              alt={`${business.name} logo`}
-              className="h-16 w-16 object-contain"
-            />
-          ) : (
-            <div className="h-16 w-16 bg-gray-100 flex items-center justify-center rounded-lg">
-              <span className="text-2xl font-medium text-gray-500">
-                {business.name.charAt(0)}
-              </span>
+    <div>
+      <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-gray-100 bg-white" id="document-preview">
+        <div className="h-1.5 bg-primary-600" />
+        <div className="p-6 sm:p-10">
+          {/* Header */}
+          <div className="flex flex-col-reverse gap-6 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-center gap-4">
+              {business.logo_url ? (
+                <img
+                  src={business.logo_url}
+                  alt={`${business.name} logo`}
+                  className="h-14 w-14 rounded-xl object-contain"
+                />
+              ) : (
+                <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary-50">
+                  <span className="text-xl font-semibold text-primary-700">{business.name.charAt(0)}</span>
+                </div>
+              )}
+              <div>
+                <p className="text-lg font-semibold text-gray-900">{business.name}</p>
+                {business.address && <p className="text-sm text-gray-500">{business.address}</p>}
+              </div>
             </div>
-          )}
-          <div>
-            <h2 className="text-2xl font-bold text-gray-900">{business.name}</h2>
-            {business.address && (
-              <p className="text-gray-500">{business.address}</p>
+            <div className="sm:text-right">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600">{documentType}</p>
+              <p className="mt-1 text-sm text-gray-500">
+                {format(new Date(transaction.date), 'MMMM d, yyyy')}
+              </p>
+            </div>
+          </div>
+
+          {/* Parties */}
+          <div className="mt-8 grid grid-cols-2 gap-4 rounded-xl bg-gray-50 p-4">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Billed to</p>
+              <p className="mt-1 text-sm font-semibold text-gray-900">{transaction.contact?.name}</p>
+              {transaction.contact?.phone && transaction.contact.phone.trim() && (
+                <p className="text-sm text-gray-600">{transaction.contact.phone}</p>
+              )}
+            </div>
+            <div className="text-right">
+              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                {transaction.payment_status === 'paid' ? 'Amount paid' : 'Balance due'}
+              </p>
+              <p className={`mt-1 text-lg font-semibold ${transaction.payment_status === 'paid' ? 'text-gray-900' : 'text-red-600'}`}>
+                {formatCurrency(transaction.payment_status === 'paid' ? transaction.total : balance, cur)}
+              </p>
+            </div>
+          </div>
+
+          {/* Items */}
+          <table className="mt-8 w-full divide-y-0">
+            <thead className="bg-transparent">
+              <tr className="border-b border-gray-200">
+                <th className="px-0 py-2 text-left text-xs font-medium uppercase tracking-wide text-gray-500">Item</th>
+                <th className="px-0 py-2 text-right text-xs font-medium uppercase tracking-wide text-gray-500">Qty</th>
+                <th className="px-0 py-2 text-right text-xs font-medium uppercase tracking-wide text-gray-500">Price</th>
+                <th className="px-0 py-2 text-right text-xs font-medium uppercase tracking-wide text-gray-500">Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {transaction.items.map((item, index) => (
+                <tr key={index}>
+                  <td className="whitespace-normal px-0 py-3 text-sm font-medium text-gray-900">{item.name}</td>
+                  <td className="px-0 py-3 text-right text-sm text-gray-600">{item.quantity_selected}</td>
+                  <td className="px-0 py-3 text-right text-sm text-gray-600">
+                    {formatCurrency(item.selling_price, cur)}
+                  </td>
+                  <td className="px-0 py-3 text-right text-sm font-medium text-gray-900">
+                    {formatCurrency(item.subtotal, cur)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {/* Summary */}
+          <div className="ml-auto mt-4 w-full space-y-2 border-t border-gray-200 pt-4 text-sm sm:w-1/2">
+            <div className="flex justify-between text-gray-600">
+              <span>Subtotal</span>
+              <span>{formatCurrency(transaction.subtotal, cur)}</span>
+            </div>
+            {transaction.discount > 0 && (
+              <div className="flex justify-between text-gray-600">
+                <span>Discount</span>
+                <span>-{formatCurrency(transaction.discount, cur)}</span>
+              </div>
+            )}
+            <div className="flex justify-between border-t border-gray-100 pt-2 text-base font-semibold text-gray-900">
+              <span>Total</span>
+              <span>{formatCurrency(transaction.total, cur)}</span>
+            </div>
+            {transaction.payment_status !== 'paid' && (
+              <>
+                <div className="flex justify-between text-gray-600">
+                  <span>Amount paid</span>
+                  <span>{formatCurrency(transaction.amount_paid, cur)}</span>
+                </div>
+                <div className="flex justify-between rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-700">
+                  <span>Balance due</span>
+                  <span>{formatCurrency(balance, cur)}</span>
+                </div>
+              </>
             )}
           </div>
-        </div>
-        <div className="text-right">
-          <h1 className="text-2xl font-bold text-gray-900">{documentType}</h1>
-          <p className="text-gray-500">
-            Date: {format(new Date(transaction.date), 'MMM d, yyyy')}
-          </p>
-        </div>
-      </div>
 
-      {/* Customer Info */}
-      <div className="mb-8">
-        <h3 className="text-gray-700 font-medium mb-2">Customer:</h3>
-        <div className="text-gray-900">
-          <p>{transaction.contact?.name}</p>
-          {transaction.contact?.phone && transaction.contact.phone.trim() && (
-            <p className="text-sm text-gray-600 mt-1">{transaction.contact.phone}</p>
-          )}
-        </div>
-      </div>
-
-      {/* Items */}
-      <table className="w-full mb-8">
-        <thead>
-          <tr className="border-b">
-            <th className="text-left py-2">Item</th>
-            <th className="text-right py-2">Quantity</th>
-            <th className="text-right py-2">Price</th>
-            <th className="text-right py-2">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {transaction.items.map((item, index) => (
-            <tr key={index} className="border-b">
-              <td className="py-2">{item.name}</td>
-              <td className="text-right py-2">{item.quantity_selected}</td>
-              <td className="text-right py-2">
-                {formatCurrency(item.selling_price, business.preferred_currency)}
-              </td>
-              <td className="text-right py-2">
-                {formatCurrency(item.subtotal, business.preferred_currency)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      {/* Summary */}
-      <div className="w-1/2 ml-auto">
-        <div className="flex justify-between py-2">
-          <span>Subtotal:</span>
-          <span>{formatCurrency(transaction.subtotal, business.preferred_currency)}</span>
-        </div>
-        {transaction.discount > 0 && (
-          <div className="flex justify-between py-2 text-gray-500">
-            <span>Discount:</span>
-            <span>-{formatCurrency(transaction.discount, business.preferred_currency)}</span>
+          {/* Footer */}
+          <div className="mt-10 border-t border-gray-100 pt-6 text-center text-sm text-gray-500">
+            <p className="font-medium text-gray-700">Thank you for your business!</p>
           </div>
-        )}
-        <div className="flex justify-between py-2 font-bold border-t">
-          <span>Total:</span>
-          <span>{formatCurrency(transaction.total, business.preferred_currency)}</span>
         </div>
-        {transaction.payment_status !== 'paid' && (
-          <>
-            <div className="flex justify-between py-2 text-gray-500">
-              <span>Amount Paid:</span>
-              <span>{formatCurrency(transaction.amount_paid, business.preferred_currency)}</span>
-            </div>
-            <div className="flex justify-between py-2 font-bold text-red-600">
-              <span>Balance Due:</span>
-              <span>{formatCurrency(transaction.balance, business.preferred_currency)}</span>
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* Footer */}
-      <div className="mt-8 pt-8 border-t text-center text-gray-500">
-        <p>Thank you for your business!</p>
       </div>
 
       {/* Actions */}
       {!hideCloseButton && (
-        <div className="mt-8 flex justify-end gap-4">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
-          >
-            Close
-          </button>
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="secondary" onClick={onClose}>Close</Button>
           {onSave && (
-            <button
+            <Button
+              loading={saving}
               onClick={async () => {
                 setSaving(true);
                 await onSave();
                 setSaving(false);
               }}
-              disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700"
             >
-              {saving ? 'Saving...' : 'Save'}
-            </button>
+              {saving ? 'Saving…' : 'Save document'}
+            </Button>
           )}
         </div>
       )}
@@ -304,15 +323,19 @@ export function Documents() {
     try {
       setLoading(true);
 
+      const searchTerm = search.trim();
+
+      // When searching by contact name the joins must be inner joins, otherwise
+      // PostgREST keeps non-matching documents (with an empty contact) instead of
+      // filtering them out.
       let query = supabase
         .from('receipts_invoices')
-        .select(`
-          *,
-          transaction:transactions(
-            *,
-            contact:contacts(name, phone)
-          )
-        `, { count: 'exact' })
+        .select(
+          searchTerm
+            ? `*, transaction:transactions!inner(*, contact:contacts!inner(name, phone))`
+            : `*, transaction:transactions(*, contact:contacts(name, phone))`,
+          { count: 'exact' }
+        )
         .eq('business_id', businessProfile.id);
 
       if (filters.type) {
@@ -321,14 +344,16 @@ export function Documents() {
       if (filters.status) {
         query = query.eq('status', filters.status);
       }
-      if (filters.date_range?.customRange) {
-        query = query
-          .gte('created_at', filters.date_range.customRange.start)
-          .lte('created_at', filters.date_range.customRange.end);
+      const dateBounds = getDateQueryBounds(filters.date_range);
+      if (dateBounds?.from) {
+        query = query.gte('created_at', dateBounds.from);
+      }
+      if (dateBounds?.to) {
+        query = query.lt('created_at', dateBounds.to);
       }
 
-      if (search) {
-        query = query.or(`transaction.contact.name.ilike.%${search}%`);
+      if (searchTerm) {
+        query = query.ilike('transaction.contact.name', ilikeContains(searchTerm));
       }
 
       if (sortBy) {
@@ -460,112 +485,97 @@ export function Documents() {
     );
   });
 
+  const money = (v: number) => formatMoney(v, businessProfile?.preferred_currency);
+  const activeFilterCount = Object.keys(filters).length;
+
+  const DocTypeBadge = ({ type }: { type: string }) => (
+    <Badge tone={type === 'receipt' ? 'success' : 'primary'}>{type === 'receipt' ? 'Receipt' : 'Invoice'}</Badge>
+  );
+  const DocStatusBadge = ({ status }: { status: string }) => (
+    <Badge tone={status === 'sent' ? 'success' : status === 'viewed' ? 'info' : 'warning'} dot>
+      {status.charAt(0).toUpperCase() + status.slice(1)}
+    </Badge>
+  );
+
+  const DocActions = ({ doc }: { doc: ReceiptInvoice }) => (
+    <div className="flex justify-end gap-1">
+      <IconButton
+        icon={generatingPDF === doc.id ? Loader2 : Send}
+        label="Send PDF"
+        size="sm"
+        tone="primary"
+        onClick={() => handleView(doc)}
+        disabled={generatingPDF === doc.id}
+        className={generatingPDF === doc.id ? '[&>svg]:animate-spin' : ''}
+      />
+      <IconButton
+        icon={Trash2}
+        label="Delete document"
+        size="sm"
+        tone="danger"
+        onClick={() => handleDelete(doc.id)}
+        disabled={generatingPDF === doc.id}
+      />
+    </div>
+  );
+
   const DocumentListItem = ({ document }: { document: ReceiptInvoice }) => (
-    <div className="bg-white rounded-lg shadow-sm p-4 space-y-2">
-      <div className="flex justify-between items-start">
-        <div>
-          <div className="text-sm text-gray-500">
-            {format(new Date(document.created_at), 'MMM d, yyyy')}
-          </div>
-          <div className="font-medium">{document.transaction.contact?.name || 'N/A'}</div>
-        </div>
-        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-          document.type === 'receipt'
-            ? 'bg-green-100 text-green-800'
-            : 'bg-blue-100 text-blue-800'
-        }`}>
-          {document.type}
+    <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-card">
+      <div className="flex items-start gap-3">
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${document.type === 'receipt' ? 'bg-emerald-50 text-emerald-600' : 'bg-primary-50 text-primary-600'}`}>
+          {document.type === 'receipt' ? <Receipt className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
         </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-gray-900">{document.transaction.contact?.name || 'N/A'}</p>
+          <p className="text-xs text-gray-500">{format(new Date(document.created_at), 'MMM d, yyyy')} · {document.type === 'receipt' ? 'Receipt' : 'Invoice'}</p>
+        </div>
+        <p className="tabular text-sm font-semibold text-gray-900">{money(document.transaction.total)}</p>
       </div>
-      <div className="flex justify-between items-center pt-2 border-t border-gray-100">
-        <div>
-          <div className="text-sm font-medium">
-            {formatCurrency(document.transaction.total)} {businessProfile?.preferred_currency}
-          </div>
-          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-            document.status === 'sent'
-              ? 'bg-green-100 text-green-800'
-              : document.status === 'viewed'
-              ? 'bg-blue-100 text-blue-800'
-              : 'bg-yellow-100 text-yellow-800'
-          }`}>
-            {document.status}
-          </span>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => handleView(document)}
-            className="p-2 text-gray-600 hover:text-gray-900"
-            disabled={generatingPDF === document.id}
-          >
-            {generatingPDF === document.id ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
-          </button>
-          <button
-            onClick={() => handleDelete(document.id)}
-            className="p-2 text-red-600 hover:text-red-900"
-            disabled={generatingPDF === document.id}
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </div>
+      <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-3">
+        <DocStatusBadge status={document.status} />
+        <DocActions doc={document} />
       </div>
     </div>
   );
 
   if (!businessProfile) {
+    if (loading) return <PageLoader />;
     return (
-      <div className="text-center py-12">
-        <h2 className="text-base font-semibold text-primary-600">No Business Profile</h2>
-        <p className="mt-2 text-sm text-gray-500">Please set up your business profile first.</p>
-      </div>
+      <Card>
+        <EmptyState
+          title="No business profile"
+          description="Please set up your business profile first."
+          action={<ButtonLink to="/settings">Go to settings</ButtonLink>}
+        />
+      </Card>
     );
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Mobile Header */}
-      <div className="sm:hidden px-4">
-        <h1 className="text-2xl font-bold mb-4">Receipts & Invoices</h1>
-        <div className="space-y-4">
-          <div className="relative">
-            <input
-              type="search"
-              placeholder="Search documents..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-gray-50 border-0 rounded-lg py-3 pl-4 pr-4 text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-primary-500"
-            />
-          </div>
-          <button
-            onClick={() => setShowTransactionSelector(true)}
-            className="w-full bg-primary-600 text-white rounded-lg py-3 font-medium hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-          >
-            + New Receipt/Invoice
-          </button>
-          <button
-            onClick={() => setShowFilters(true)}
-            className="w-full flex items-center justify-between px-4 py-3 bg-white rounded-lg border border-gray-200"
-          >
-            <span className="font-medium">Filters</span>
-            <span className="text-gray-400">›</span>
-          </button>
-        </div>
-      </div>
+    <div className="space-y-5 sm:space-y-6">
+      <PageHeader
+        title="Receipts & Invoices"
+        description="Generate professional documents from your transactions and share them as PDFs."
+        actions={
+          <Button icon={Plus} onClick={() => setShowTransactionSelector(true)} className="hidden sm:inline-flex">
+            New receipt / invoice
+          </Button>
+        }
+      />
 
-      {/* Desktop Header */}
-      <div className="hidden sm:flex items-center justify-between">
-        <h1>Receipts & Invoices</h1>
-        <button
-          onClick={() => setShowTransactionSelector(true)}
-          className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-500 hover:bg-primary-600"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          New Receipt/Invoice
-        </button>
+      {/* Mobile toolbar */}
+      <div className="space-y-3 sm:hidden">
+        <Button icon={Plus} fullWidth onClick={() => setShowTransactionSelector(true)}>New receipt / invoice</Button>
+        <div className="flex gap-2">
+          <SearchInput value={search} onChange={setSearch} placeholder="Search documents…" className="flex-1" />
+          <Button variant="secondary" icon={Filter} onClick={() => setShowFilters(true)} className="relative shrink-0 px-3" aria-label="Filters">
+            {activeFilterCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-semibold text-white">
+                {activeFilterCount}
+              </span>
+            )}
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -580,25 +590,21 @@ export function Documents() {
       </div>
 
       {/* Mobile Document List */}
-      <div className="sm:hidden px-4 space-y-4">
+      <div className="space-y-3 sm:hidden">
         {loading ? (
-          <div className="space-y-4">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="bg-white rounded-lg shadow-sm p-4 animate-pulse">
-                <div className="h-4 bg-gray-200 rounded w-1/4 mb-2"></div>
-                <div className="h-6 bg-gray-200 rounded w-3/4 mb-4"></div>
-                <div className="h-4 bg-gray-200 rounded w-full"></div>
-              </div>
-            ))}
-          </div>
-        ) : documents.length === 0 ? (
-          <div className="text-center py-12 bg-white rounded-lg">
-            <p className="text-gray-500">No documents found</p>
-          </div>
-        ) : (
-          documents.map(document => (
-            <DocumentListItem key={document.id} document={document} />
+          [...Array(3)].map((_, i) => (
+            <div key={i} className="rounded-2xl border border-gray-100 bg-white p-4 shadow-card">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="mt-2 h-3 w-1/3" />
+              <Skeleton className="mt-4 h-3 w-full" />
+            </div>
           ))
+        ) : documents.length === 0 ? (
+          <Card>
+            <EmptyState icon={FileText} title="No documents yet" description="Create a receipt or invoice from any transaction." />
+          </Card>
+        ) : (
+          documents.map(document => <DocumentListItem key={document.id} document={document} />)
         )}
 
         <MobileDataControls
@@ -625,66 +631,36 @@ export function Documents() {
               key: 'type',
               title: 'Type',
               sortable: true,
-              render: (value: string) => (
-                <span className={`badge ${
-                  value === 'receipt' ? 'badge-success' : 'badge-info'
-                }`}>
-                  {value}
-                </span>
-              )
+              render: (value: string) => <DocTypeBadge type={value} />
             },
             {
               key: 'transaction',
               title: 'Contact',
-              render: (transaction: Transaction) => transaction.contact?.name
+              render: (transaction: Transaction) => (
+                <div className="flex items-center gap-3">
+                  <Avatar name={transaction.contact?.name || 'N/A'} size="sm" />
+                  <span className="font-medium text-gray-900">{transaction.contact?.name || 'N/A'}</span>
+                </div>
+              )
             },
             {
               key: 'transaction',
               title: 'Amount',
+              align: 'right' as const,
               render: (transaction: Transaction) => (
-                `${formatCurrency(transaction.total)} ${businessProfile?.preferred_currency}`
+                <span className="tabular font-semibold text-gray-900">{money(transaction.total)}</span>
               )
             },
             {
               key: 'status',
               title: 'Status',
               sortable: true,
-              render: (value: string) => (
-                <span className={`badge ${
-                  value === 'sent' ? 'badge-success' :
-                  value === 'viewed' ? 'badge-info' : 'badge-warning'
-                }`}>
-                  {value}
-                </span>
-              )
+              render: (value: string) => <DocStatusBadge status={value} />
             },
             {
               key: 'id',
               title: 'Actions',
-              render: (_: string, doc: ReceiptInvoice) => (
-                <div className="flex justify-end gap-2">
-                  <button
-                    onClick={() => handleView(doc)}
-                    className="text-gray-600 hover:text-gray-900"
-                    title="Send PDF"
-                    disabled={generatingPDF === doc.id}
-                  >
-                    {generatingPDF === doc.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Send className="h-4 w-4" />
-                    )}
-                  </button>
-                  <button
-                    onClick={() => handleDelete(doc.id)}
-                    className="text-red-600 hover:text-red-900"
-                    title="Delete"
-                    disabled={generatingPDF === doc.id}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              )
+              render: (_: string, doc: ReceiptInvoice) => <DocActions doc={doc} />
             }
           ]}
           totalItems={totalDocuments}
@@ -697,165 +673,100 @@ export function Documents() {
           onPerPageChange={setPerPage}
           onSearchChange={setSearch}
           onSort={setSort}
+          searchPlaceholder="Search documents…"
+          loading={loading}
+          emptyTitle="No documents yet"
+          emptyDescription="Create a receipt or invoice from any transaction."
+          emptyAction={<Button icon={Plus} onClick={() => setShowTransactionSelector(true)}>New receipt / invoice</Button>}
         />
       </div>
 
-      {/* Mobile Floating Action Button */}
-      <div className="fixed bottom-6 right-6 sm:hidden">
-        <button
-          onClick={() => setShowTransactionSelector(true)}
-          className="h-14 w-14 rounded-full bg-primary-600 text-white shadow-lg flex items-center justify-center hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-        >
-          <Plus className="h-6 w-6" />
-        </button>
-      </div>
-
       {/* Transaction Selector Modal */}
-      {showTransactionSelector && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-4 border-b">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium">Select Transaction</h3>
-                <button
-                  onClick={() => setShowTransactionSelector(false)}
-                  className="text-gray-400 hover:text-gray-500"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-            <div className="p-4">
-              <div className="mb-4">
-                <div className="relative">
-                  <input
-                    type="search"
-                    placeholder="Search transactions..."
-                    value={transactionSearch}
-                    onChange={(e) => setTransactionSearch(e.target.value)}
-                    className="w-full bg-gray-50 border-0 rounded-lg py-3 pl-4 pr-4 text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-primary-500"
-                  />
-                </div>
-              </div>
-              <div className="space-y-4">
-                {loadingTransactions ? (
-                  <div className="space-y-4">
-                    {[...Array(3)].map((_, i) => (
-                      <div key={i} className="bg-gray-50 rounded-lg p-4 animate-pulse">
-                        <div className="h-4 bg-gray-200 rounded w-1/4 mb-2"></div>
-                        <div className="h-6 bg-gray-200 rounded w-3/4"></div>
-                      </div>
-                    ))}
-                  </div>
-                ) : filteredTransactions.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500">
-                    No transactions found
-                  </div>
-                ) : (
-                  filteredTransactions.map(transaction => (
-                    <button
-                      key={transaction.id}
-                      onClick={() => handleSelectTransaction(transaction)}
-                      className="w-full text-left bg-white hover:bg-gray-50 rounded-lg p-4 border border-gray-200 hover:border-gray-300 transition-all duration-200"
-                    >
-                      <div className="space-y-3">
-                        {/* Header with date and amount */}
-                        <div className="flex justify-between items-start w-full">
-                          <div className="text-sm text-gray-500 font-medium">
-                            {format(new Date(transaction.date), 'MMM d, yyyy')}
-                          </div>
-                          <div className="text-right flex-shrink-0 ml-4">
-                            <div className="text-lg font-bold text-gray-900">
-                              {formatCurrency(transaction.total)} {businessProfile.preferred_currency}
-                            </div>
-                            <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                              transaction.payment_status === 'paid'
-                                ? 'bg-green-100 text-green-800'
-                                : transaction.payment_status === 'partially_paid'
-                                ? 'bg-yellow-100 text-yellow-800'
-                                : 'bg-red-100 text-red-800'
-                            }`}>
-                              {transaction.payment_status.replace('_', ' ')}
-                            </span>
-                          </div>
-                        </div>
-                        
-                        {/* Customer name */}
-                        <div>
-                          <div className="text-lg font-semibold text-gray-900">
-                            {transaction.contact?.name || 'N/A'}
-                          </div>
-                        </div>
-                        
-                        {/* Items */}
-                        <div>
-                          <div className="text-sm text-gray-600 line-clamp-2">
-                            {transaction.items.map(item => item.name).join(', ')}
-                          </div>
-                        </div>
-                      </div>
-                    </button>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Mobile Filters Modal */}
-      {showFilters && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50 sm:hidden">
-          <div className="bg-white rounded-lg shadow-xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-4 border-b">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium">Filters</h3>
-                <button
-                  onClick={() => setShowFilters(false)}
-                  className="text-gray-400 hover:text-gray-500"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-            <div className="p-4">
-              <FilterBar
-                filters={filters}
-                options={FILTER_OPTIONS}
-                onFilterChange={setFilter}
-                onFilterRemove={removeFilter}
-                onFiltersClear={clearFilters}
-              />
-            </div>
-            <div className="p-4 border-t">
+      <Modal
+        open={showTransactionSelector}
+        onClose={() => setShowTransactionSelector(false)}
+        title="Select a transaction"
+        description="Paid transactions become receipts; unpaid ones become invoices."
+        size="lg"
+      >
+        <SearchInput
+          value={transactionSearch}
+          onChange={setTransactionSearch}
+          placeholder="Search by contact or item…"
+        />
+        <div className="mt-4 space-y-2">
+          {loadingTransactions ? (
+            [...Array(3)].map((_, i) => <Skeleton key={i} className="h-20 w-full rounded-xl" />)
+          ) : filteredTransactions.length === 0 ? (
+            <EmptyState icon={Receipt} title="No transactions found" description="Try a different search term." />
+          ) : (
+            filteredTransactions.map(transaction => (
               <button
-                onClick={() => setShowFilters(false)}
-                className="w-full bg-primary-600 text-white rounded-lg py-3 font-medium"
+                key={transaction.id}
+                type="button"
+                onClick={() => handleSelectTransaction(transaction)}
+                className="flex h-auto w-full items-start justify-start gap-3 rounded-xl border border-gray-200 bg-white p-3.5 text-left font-normal shadow-none transition-all hover:border-primary-300 hover:bg-primary-50/30"
               >
-                Apply Filters
+                <Avatar name={transaction.contact?.name || 'N/A'} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-gray-900">
+                    {transaction.contact?.name || 'N/A'}
+                  </span>
+                  <span className="block text-xs text-gray-500">
+                    {format(new Date(transaction.date), 'MMM d, yyyy')}
+                  </span>
+                  <span className="mt-1 block truncate text-xs text-gray-600">
+                    {transaction.items.map(item => item.name).join(', ')}
+                  </span>
+                </span>
+                <span className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="tabular text-sm font-semibold text-gray-900">{money(transaction.total)}</span>
+                  <StatusBadge status={transaction.payment_status} />
+                </span>
               </button>
-            </div>
-          </div>
+            ))
+          )}
         </div>
-      )}
+      </Modal>
+
+      {/* Mobile Filters Sheet */}
+      <Modal
+        open={showFilters}
+        onClose={() => setShowFilters(false)}
+        title="Filters"
+        footer={<Button fullWidth onClick={() => setShowFilters(false)}>Show results</Button>}
+      >
+        <FilterBar
+          bare
+          filters={filters}
+          options={FILTER_OPTIONS}
+          onFilterChange={setFilter}
+          onFilterRemove={removeFilter}
+          onFiltersClear={clearFilters}
+        />
+      </Modal>
 
       {/* Document Preview */}
-      {selectedTransaction && businessProfile && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-            <DocumentPreview
-              transaction={selectedTransaction}
-              business={businessProfile}
-              onClose={() => setSelectedTransaction(null)}
-              onSave={handleSaveDocument}
-            />
-          </div>
-        </div>
-      )}
+      <Modal
+        open={!!(selectedTransaction && businessProfile)}
+        onClose={() => setSelectedTransaction(null)}
+        title="Preview"
+        size="xl"
+        bodyClassName="bg-gray-50/70"
+      >
+        {selectedTransaction && (
+          <DocumentPreview
+            transaction={selectedTransaction}
+            business={businessProfile}
+            onClose={() => setSelectedTransaction(null)}
+            onSave={handleSaveDocument}
+          />
+        )}
+      </Modal>
 
       {/* Hidden Preview for PDF Generation */}
       {showPreview && businessProfile && (
-        <div className="fixed left-[-9999px] top-[-9999px]">
+        <div className="fixed left-[-9999px] top-[-9999px] w-[672px]">
           <DocumentPreview
             transaction={showPreview.transaction}
             business={businessProfile}
