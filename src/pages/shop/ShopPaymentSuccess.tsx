@@ -372,125 +372,92 @@ export function ShopPaymentSuccess() {
     console.log('Cart and session data cleared');
   };
 
+  const StatusCard = ({
+    tone,
+    icon: Icon,
+    title,
+    children,
+  }: {
+    tone: 'primary' | 'success' | 'danger';
+    icon: typeof CheckCircle;
+    title: string;
+    children?: React.ReactNode;
+  }) => {
+    const toneCls = {
+      primary: 'bg-primary-50 text-primary-600',
+      success: 'bg-emerald-50 text-emerald-600',
+      danger: 'bg-red-50 text-red-600',
+    }[tone];
+    return (
+      <div className="mx-auto flex max-w-lg flex-col items-center px-4 py-16 text-center sm:py-24">
+        <span className={`flex h-20 w-20 items-center justify-center rounded-full ${toneCls}`}>
+          <Icon className={`h-10 w-10 ${tone === 'primary' ? 'animate-spin' : ''}`} />
+        </span>
+        <h1 className="mt-6 text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">{title}</h1>
+        {children}
+      </div>
+    );
+  };
+
+  const pillPrimary = 'inline-flex h-12 items-center justify-center rounded-full bg-primary-700 px-7 text-sm font-semibold text-white hover:bg-primary-800';
+  const pillSecondary = 'inline-flex h-12 items-center justify-center rounded-full border border-gray-300 bg-white px-7 text-sm font-semibold text-gray-800 hover:bg-gray-50';
+
   // Show loading while shop is being loaded
   if (shopLoading || (!shop && !error)) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="flex flex-col items-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 mb-4"></div>
-          <p className="text-gray-600">Loading shop...</p>
-        </div>
-      </div>
+      <StatusCard tone="primary" icon={Loader2} title="Loading shop…" />
     );
   }
 
   // Show error if shop couldn't be loaded
   if (!shop) {
     return (
-      <div className="bg-white">
-        <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6 sm:py-24 lg:max-w-7xl lg:px-8">
-          <div className="text-center">
-            <div className="flex flex-col items-center">
-              <XCircle className="h-16 w-16 text-red-500 mb-4" />
-              <h1 className="text-2xl font-bold text-gray-900 mb-2">
-                Shop Not Found
-              </h1>
-              <p className="text-gray-600 mb-4">
-                {error || 'The shop you are looking for could not be found.'}
-              </p>
-              <Link
-                to="/"
-                className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-xl text-white bg-primary-600 hover:bg-primary-700"
-              >
-                Go to Homepage
-              </Link>
-            </div>
+      <StatusCard tone="danger" icon={XCircle} title="Shop not found">
+        <p className="mt-2 text-gray-500">{error || 'The shop you are looking for could not be found.'}</p>
+        <Link to="/" className={`${pillPrimary} mt-8`}>Go to homepage</Link>
+      </StatusCard>
+    );
+  }
+
+  if (verifying) {
+    return (
+      <StatusCard tone="primary" icon={Loader2} title="Confirming your payment">
+        <p className="mt-2 text-gray-500">Please wait while we confirm your payment and create your order. Don&apos;t close this page.</p>
+      </StatusCard>
+    );
+  }
+
+  if (paymentStatus === 'success') {
+    return (
+      <StatusCard tone="success" icon={CheckCircle} title="Payment successful!">
+        <p className="mt-2 text-gray-500">Thank you for your order. Your payment has been processed successfully.</p>
+        {orderNumber && (
+          <div className="mt-6 w-full rounded-2xl border border-gray-200 bg-gray-50 p-5">
+            <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Order number</p>
+            <p className="mt-1 break-all font-mono text-base font-semibold text-gray-900">{orderNumber}</p>
+            <p className="mt-2 text-sm text-gray-500">You will receive an email confirmation shortly.</p>
           </div>
+        )}
+        <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+          <Link to={`/shop/${domain}`} className={pillPrimary}>Continue shopping</Link>
+          <Link to={`/shop/${domain}/products`} className={pillSecondary}>View products</Link>
         </div>
-      </div>
+      </StatusCard>
     );
   }
 
   return (
-    <div className="bg-white">
-      <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6 sm:py-24 lg:max-w-7xl lg:px-8">
-        <div className="text-center">
-          {verifying ? (
-            <div className="flex flex-col items-center">
-              <Loader2 className="h-16 w-16 text-primary-600 animate-spin mb-4" />
-              <h1 className="text-2xl font-bold text-gray-900 mb-2">
-                Verifying Payment
-              </h1>
-              <p className="text-gray-600">
-                Please wait while we confirm your payment and create your order...
-              </p>
-            </div>
-          ) : paymentStatus === 'success' ? (
-            <div className="flex flex-col items-center">
-              <CheckCircle className="h-16 w-16 text-green-500 mb-4" />
-              <h1 className="text-2xl font-bold text-gray-900 mb-2">
-                Payment Successful!
-              </h1>
-              <p className="text-gray-600 mb-4">
-                Thank you for your order. Your payment has been processed successfully.
-              </p>
-              {orderNumber && (
-                <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
-                  <p className="text-emerald-700 font-medium">
-                    Order Number: {orderNumber}
-                  </p>
-                  <p className="text-green-600 text-sm">
-                    You will receive an email confirmation shortly.
-                  </p>
-                </div>
-              )}
-              <div className="flex gap-4">
-                <Link
-                  to={`/shop/${domain}`}
-                  className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-xl text-white bg-primary-600 hover:bg-primary-700"
-                >
-                  Continue Shopping
-                </Link>
-                <Link
-                  to={`/shop/${domain}/products`}
-                  className="inline-flex items-center px-6 py-3 border border-gray-200 text-base font-medium rounded-xl text-gray-700 bg-white hover:bg-gray-50"
-                >
-                  View Products
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center">
-              <XCircle className="h-16 w-16 text-red-500 mb-4" />
-              <h1 className="text-2xl font-bold text-gray-900 mb-2">
-                Payment Failed
-              </h1>
-              <p className="text-gray-600 mb-4">
-                {error || 'There was an issue processing your payment. Please try again.'}
-              </p>
-              <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
-                <p className="text-red-700 text-sm">
-                  If you believe this is an error, please contact our support team.
-                </p>
-              </div>
-              <div className="flex gap-4">
-                <button
-                  onClick={() => navigate(`/shop/${domain}/checkout`)}
-                  className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-xl text-white bg-primary-600 hover:bg-primary-700"
-                >
-                  Try Again
-                </button>
-                <Link
-                  to={`/shop/${domain}`}
-                  className="inline-flex items-center px-6 py-3 border border-gray-200 text-base font-medium rounded-xl text-gray-700 bg-white hover:bg-gray-50"
-                >
-                  Back to Shop
-                </Link>
-              </div>
-            </div>
-          )}
-        </div>
+    <StatusCard tone="danger" icon={XCircle} title="Payment failed">
+      <p className="mt-2 text-gray-500">{error || 'There was an issue processing your payment. Please try again.'}</p>
+      <p className="mt-6 w-full rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">
+        If you believe this is an error, please contact the shop before paying again.
+      </p>
+      <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+        <button type="button" onClick={() => navigate(`/shop/${domain}/checkout`)} className={`${pillPrimary} shadow-none`}>
+          Try again
+        </button>
+        <Link to={`/shop/${domain}`} className={pillSecondary}>Back to shop</Link>
       </div>
-    </div>
+    </StatusCard>
   );
 }

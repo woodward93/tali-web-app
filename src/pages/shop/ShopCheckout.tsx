@@ -2,8 +2,17 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useShop } from '../../hooks/useShop';
 import { useCart } from '../../hooks/useCart';
-import { formatCurrency } from '../../lib/format';
-import { ArrowLeft, Minus, Plus, Trash2 } from '../../components/ui/icons';
+import { ArrowLeft, ArrowRight, ShieldCheck, ShoppingCart, Trash2 } from '../../components/ui/icons';
+import { buttonClass } from '../../components/ui';
+import {
+  CheckoutSteps,
+  Panel,
+  PriceTag,
+  ProductImage,
+  QuantityStepper,
+  ShopContainer,
+  useShopPath,
+} from '../../components/shop/storefront';
 
 interface CheckoutFormData {
   email: string;
@@ -17,36 +26,37 @@ export function ShopCheckout() {
   const { shop } = useShop();
   const { cartItems, updateQuantity, removeFromCart, getCartTotal } = useCart();
   const navigate = useNavigate();
-  const [formData, setFormData] = useState<CheckoutFormData>({
-    email: '',
-    fullName: '',
-    phoneNumber: '',
-    state: '',
-    address: ''
+  const shopPath = useShopPath();
+  // Prefill with details saved earlier this session (e.g. when coming back to edit them)
+  const [formData, setFormData] = useState<CheckoutFormData>(() => {
+    const empty = { email: '', fullName: '', phoneNumber: '', state: '', address: '' };
+    try {
+      const saved = sessionStorage.getItem('checkoutData');
+      return saved ? { ...empty, ...JSON.parse(saved) } : empty;
+    } catch {
+      return empty;
+    }
   });
   const [errors, setErrors] = useState<Partial<CheckoutFormData>>({});
 
   if (!shop) return null;
 
+  const currency = shop.business.preferred_currency;
+
   if (cartItems.length === 0) {
     return (
-      <div className="bg-white">
-        <div className="mx-auto max-w-2xl px-4 pb-24 pt-16 sm:px-6 lg:max-w-7xl lg:px-8">
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">
-            Checkout
-          </h1>
-          <div className="mt-12 text-center">
-            <p className="text-gray-500 mb-8">Your cart is empty</p>
-            <Link
-              to="../products"
-              className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-xl text-primary-600 bg-primary-50 hover:bg-primary-100"
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Continue Shopping
-            </Link>
-          </div>
+      <ShopContainer className="py-16 sm:py-24">
+        <div className="mx-auto flex max-w-md flex-col items-center text-center">
+          <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-50 text-primary-600">
+            <ShoppingCart className="h-8 w-8" />
+          </span>
+          <h1 className="mt-6 text-2xl font-bold tracking-tight text-gray-900">Your cart is empty</h1>
+          <p className="mt-2 text-gray-500">Add some products before checking out.</p>
+          <Link to={shopPath('/products')} className={buttonClass('primary', 'lg', 'mt-8 rounded-full bg-primary-700 px-8 hover:bg-primary-800')}>
+            Continue shopping
+          </Link>
         </div>
-      </div>
+      </ShopContainer>
     );
   }
 
@@ -98,241 +108,161 @@ export function ShopCheckout() {
 
   const subtotal = getCartTotal();
 
+  const field = (
+    id: keyof CheckoutFormData,
+    label: string,
+    input: React.ReactNode,
+    className?: string
+  ) => (
+    <div className={className}>
+      <label htmlFor={id}>
+        {label} <span className="text-red-500">*</span>
+      </label>
+      {input}
+      {errors[id] && <p className="form-error">{errors[id]}</p>}
+    </div>
+  );
+  const errorCls = (id: keyof CheckoutFormData) =>
+    errors[id] ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' : '';
+
   return (
-    <div className="bg-white">
-      <div className="mx-auto max-w-2xl px-4 pb-24 pt-16 sm:px-6 lg:max-w-7xl lg:px-8">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">
-            Checkout
-          </h1>
-          <Link
-            to="../cart"
-            className="inline-flex items-center text-sm text-primary-600 hover:text-primary-500"
-          >
-            <ArrowLeft className="h-4 w-4 mr-1" />
-            Back to Cart
+    <ShopContainer className="pt-6 sm:pt-10">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <Link to={shopPath('/cart')} className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900">
+            <ArrowLeft className="h-4 w-4" />
+            Back to cart
           </Link>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">Checkout</h1>
         </div>
+        <CheckoutSteps current={1} />
+      </div>
 
-        <div className="lg:grid lg:grid-cols-2 lg:gap-x-12 xl:gap-x-16">
-          {/* Contact and Delivery Information */}
-          <div>
-            <h2 className="text-lg font-medium text-gray-900 mb-6">
-              Contact & Delivery Information
-            </h2>
-
-            <form onSubmit={handleContinue} className="space-y-6">
-              <div>
-                <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-                  Email Address *
-                </label>
-                <input
-                  type="email"
-                  id="email"
-                  value={formData.email}
-                  onChange={(e) => handleInputChange('email', e.target.value)}
-                  className={`mt-1 ${
-                    errors.email ? 'border-red-300' : ''
-                  }`}
-                  placeholder="Enter your email address"
-                />
-                {errors.email && (
-                  <p className="mt-1 text-sm text-red-600">{errors.email}</p>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="fullName" className="block text-sm font-medium text-gray-700">
-                  Full Name *
-                </label>
+      <div className="mt-8 grid gap-8 lg:grid-cols-12 lg:items-start">
+        {/* Contact and delivery information */}
+        <div className="lg:col-span-7">
+          <Panel title="Contact & delivery information">
+            <form id="checkout-form" onSubmit={handleContinue} noValidate className="grid gap-5 sm:grid-cols-2">
+              {field('fullName', 'Full name', (
                 <input
                   type="text"
                   id="fullName"
+                  autoComplete="name"
                   value={formData.fullName}
                   onChange={(e) => handleInputChange('fullName', e.target.value)}
-                  className={`mt-1 ${
-                    errors.fullName ? 'border-red-300' : ''
-                  }`}
+                  className={errorCls('fullName')}
                   placeholder="Enter your full name"
                 />
-                {errors.fullName && (
-                  <p className="mt-1 text-sm text-red-600">{errors.fullName}</p>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="phoneNumber" className="block text-sm font-medium text-gray-700">
-                  Phone Number *
-                </label>
+              ), 'sm:col-span-2')}
+              {field('email', 'Email address', (
+                <input
+                  type="email"
+                  id="email"
+                  autoComplete="email"
+                  value={formData.email}
+                  onChange={(e) => handleInputChange('email', e.target.value)}
+                  className={errorCls('email')}
+                  placeholder="you@example.com"
+                />
+              ))}
+              {field('phoneNumber', 'Phone number', (
                 <input
                   type="tel"
                   id="phoneNumber"
+                  autoComplete="tel"
                   value={formData.phoneNumber}
                   onChange={(e) => handleInputChange('phoneNumber', e.target.value)}
-                  className={`mt-1 ${
-                    errors.phoneNumber ? 'border-red-300' : ''
-                  }`}
+                  className={errorCls('phoneNumber')}
                   placeholder="Enter your phone number"
                 />
-                {errors.phoneNumber && (
-                  <p className="mt-1 text-sm text-red-600">{errors.phoneNumber}</p>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="state" className="block text-sm font-medium text-gray-700">
-                  State *
-                </label>
+              ))}
+              {field('state', 'State', (
                 <input
                   type="text"
                   id="state"
+                  autoComplete="address-level1"
                   value={formData.state}
                   onChange={(e) => handleInputChange('state', e.target.value)}
-                  className={`mt-1 ${
-                    errors.state ? 'border-red-300' : ''
-                  }`}
+                  className={errorCls('state')}
                   placeholder="Enter your state"
                 />
-                {errors.state && (
-                  <p className="mt-1 text-sm text-red-600">{errors.state}</p>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="address" className="block text-sm font-medium text-gray-700">
-                  Address *
-                </label>
+              ), 'sm:col-span-2')}
+              {field('address', 'Delivery address', (
                 <textarea
                   id="address"
                   rows={3}
+                  autoComplete="street-address"
                   value={formData.address}
                   onChange={(e) => handleInputChange('address', e.target.value)}
-                  className={`mt-1 ${
-                    errors.address ? 'border-red-300' : ''
-                  }`}
-                  placeholder="Enter your full address"
+                  className={errorCls('address')}
+                  placeholder="House number, street, area, city"
                 />
-                {errors.address && (
-                  <p className="mt-1 text-sm text-red-600">{errors.address}</p>
-                )}
-              </div>
-
-              <button
-                type="submit"
-                className="w-full rounded-xl border border-transparent bg-primary-600 px-4 py-3 text-base font-medium text-white shadow-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-gray-50"
-              >
-                Continue to Shipping
-              </button>
+              ), 'sm:col-span-2')}
             </form>
-          </div>
-
-          {/* Order Summary */}
-          <div className="mt-10 lg:mt-0">
-            <h2 className="text-lg font-medium text-gray-900 mb-6">Order Summary</h2>
-
-            <div className="bg-gray-50 rounded-lg p-6">
-              {/* Cart Items */}
-              <div className="space-y-4 mb-6">
-                {cartItems.map((item) => (
-                  <div key={item.id} className="flex items-center space-x-4">
-                    {/* Product Image */}
-                    <div className="flex-shrink-0">
-                      <div className="h-16 w-16 rounded-xl object-cover object-center bg-gray-100 flex items-center justify-center">
-                        {item.image ? (
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="h-full w-full rounded-xl object-cover object-center"
-                          />
-                        ) : (
-                          <span className="text-gray-400 text-xs">No image</span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Product Details */}
-                    <div className="flex-1 min-w-0">
-                      <h4 className="text-sm font-medium text-gray-900 truncate">
-                        {item.name}
-                      </h4>
-                      <p className="text-sm text-gray-500">
-                        {formatCurrency(item.price)} {shop.business.preferred_currency}
-                      </p>
-                    </div>
-
-                    {/* Quantity Controls */}
-                    <div className="flex items-center space-x-2">
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                        disabled={item.quantity <= 1}
-                        className="p-1 text-gray-400 hover:text-gray-600 disabled:opacity-50"
-                      >
-                        <Minus className="h-4 w-4" />
-                      </button>
-                      <span className="text-sm font-medium text-gray-900 w-8 text-center">
-                        {item.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                        disabled={item.quantity >= item.maxQuantity}
-                        className="p-1 text-gray-400 hover:text-gray-600 disabled:opacity-50"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                    </div>
-
-                    {/* Item Total */}
-                    <div className="text-sm font-medium text-gray-900">
-                      {formatCurrency(item.price * item.quantity)} {shop.business.preferred_currency}
-                    </div>
-
-                    {/* Remove Button */}
-                    <button
-                      type="button"
-                      onClick={() => removeFromCart(item.id)}
-                      className="text-red-400 hover:text-red-600"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              {/* Order Totals */}
-              <div className="border-t border-gray-200 pt-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <dt className="text-sm text-gray-600">Subtotal</dt>
-                  <dd className="text-sm font-medium text-gray-900">
-                    {formatCurrency(subtotal)} {shop.business.preferred_currency}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-sm text-gray-600">Shipping</dt>
-                  <dd className="text-sm font-medium text-gray-900">
-                    Calculated at next step
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between border-t border-gray-200 pt-2">
-                  <dt className="text-base font-medium text-gray-900">Total</dt>
-                  <dd className="text-base font-medium text-gray-900">
-                    {formatCurrency(subtotal)} {shop.business.preferred_currency}
-                  </dd>
-                </div>
-              </div>
-
-              {/* Item Count */}
-              <div className="mt-4 text-center">
-                <p className="text-sm text-gray-500">
-                  {cartItems.reduce((total, item) => total + item.quantity, 0)} item(s) in your cart
-                </p>
-              </div>
-            </div>
-          </div>
+          </Panel>
         </div>
+
+        {/* Order summary */}
+        <aside className="lg:sticky lg:top-28 lg:col-span-5">
+          <Panel title="Order summary" action={<Link to={shopPath('/cart')} className="text-sm font-semibold text-primary-700 hover:text-primary-800">Edit cart</Link>}>
+            <ul className="space-y-4">
+              {cartItems.map((item) => (
+                <li key={item.id} className="flex gap-3">
+                  <ProductImage src={item.image} alt={item.name} className="h-16 w-16 shrink-0 rounded-xl" />
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="line-clamp-2 text-sm font-medium text-gray-900">{item.name}</p>
+                      <button
+                        type="button"
+                        onClick={() => removeFromCart(item.id)}
+                        aria-label={`Remove ${item.name}`}
+                        className="-mr-1 h-7 w-7 shrink-0 rounded-full p-0 text-gray-400 shadow-none hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <div className="mt-auto flex items-center justify-between gap-2 pt-1.5">
+                      <QuantityStepper
+                        size="sm"
+                        value={item.quantity}
+                        max={item.maxQuantity}
+                        onChange={(q) => updateQuantity(item.id, q)}
+                      />
+                      <PriceTag value={item.price * item.quantity} currency={currency} size="sm" />
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <dl className="mt-5 space-y-3 border-t border-gray-100 pt-5 text-sm">
+              <div className="flex justify-between text-gray-600">
+                <dt>Subtotal</dt>
+                <dd><PriceTag value={subtotal} currency={currency} size="sm" /></dd>
+              </div>
+              <div className="flex justify-between text-gray-600">
+                <dt>Delivery</dt>
+                <dd className="text-gray-500">Calculated at next step</dd>
+              </div>
+              <div className="flex items-baseline justify-between border-t border-gray-100 pt-3">
+                <dt className="text-base font-semibold text-gray-900">Total</dt>
+                <dd><PriceTag value={subtotal} currency={currency} size="lg" /></dd>
+              </div>
+            </dl>
+            <button
+              type="submit"
+              form="checkout-form"
+              className="mt-6 h-12 w-full gap-2 rounded-full bg-primary-700 px-6 py-0 text-base font-semibold text-white shadow-none hover:bg-primary-800"
+            >
+              Continue to delivery
+              <ArrowRight className="h-[18px] w-[18px]" />
+            </button>
+            <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-gray-500">
+              <ShieldCheck className="h-4 w-4" />
+              Secure checkout with Paystack
+            </p>
+          </Panel>
+        </aside>
       </div>
-    </div>
+    </ShopContainer>
   );
 }

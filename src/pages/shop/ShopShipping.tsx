@@ -2,9 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useShop } from '../../hooks/useShop';
 import { useCart } from '../../hooks/useCart';
-import { formatCurrency } from '../../lib/format';
 import { supabase } from '../../lib/supabase';
-import { ArrowLeft, Check } from '../../components/ui/icons';
+import { ArrowLeft, Check, Loader2, Lock, Pencil, ShieldCheck, ShoppingCart, Truck } from '../../components/ui/icons';
+import { buttonClass } from '../../components/ui';
+import {
+  CheckoutSteps,
+  Panel,
+  PriceTag,
+  ProductImage,
+  ShopContainer,
+  useShopPath,
+} from '../../components/shop/storefront';
 import { toast } from 'sonner';
 
 interface ShippingMethod {
@@ -28,6 +36,7 @@ export function ShopShipping() {
   const { shop } = useShop();
   const { cartItems, getCartTotal, clearCart } = useCart();
   const navigate = useNavigate();
+  const shopPath = useShopPath();
   const { domain } = useParams<{ domain: string }>();
   const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
   const [selectedShipping, setSelectedShipping] = useState<string>('');
@@ -202,25 +211,22 @@ export function ShopShipping() {
 
   if (!shop || !checkoutData) return null;
 
+  const currency = shop.business.preferred_currency;
+
   if (cartItems.length === 0) {
     return (
-      <div className="bg-white">
-        <div className="mx-auto max-w-2xl px-4 pb-24 pt-16 sm:px-6 lg:max-w-7xl lg:px-8">
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">
-            Shipping
-          </h1>
-          <div className="mt-12 text-center">
-            <p className="text-gray-500 mb-8">Your cart is empty</p>
-            <Link
-              to="../products"
-              className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-xl text-primary-600 bg-primary-50 hover:bg-primary-100"
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Continue Shopping
-            </Link>
-          </div>
+      <ShopContainer className="py-16 sm:py-24">
+        <div className="mx-auto flex max-w-md flex-col items-center text-center">
+          <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-50 text-primary-600">
+            <ShoppingCart className="h-8 w-8" />
+          </span>
+          <h1 className="mt-6 text-2xl font-bold tracking-tight text-gray-900">Your cart is empty</h1>
+          <p className="mt-2 text-gray-500">Add some products before checking out.</p>
+          <Link to={shopPath('/products')} className={buttonClass('primary', 'lg', 'mt-8 rounded-full bg-primary-700 px-8 hover:bg-primary-800')}>
+            Continue shopping
+          </Link>
         </div>
-      </div>
+      </ShopContainer>
     );
   }
 
@@ -229,171 +235,166 @@ export function ShopShipping() {
   const shippingCost = selectedMethod?.cost || 0;
   const total = subtotal + shippingCost;
 
+  const deliveryRows: [string, string][] = [
+    ['Name', checkoutData.fullName],
+    ['Email', checkoutData.email],
+    ['Phone', checkoutData.phoneNumber],
+    ['State', checkoutData.state],
+    ['Address', checkoutData.address],
+  ];
+
   return (
-    <div className="bg-white">
-      <div className="mx-auto max-w-2xl px-4 pb-24 pt-16 sm:px-6 lg:max-w-7xl lg:px-8">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">
-            Shipping Method
-          </h1>
-          <Link
-            to="../checkout"
-            className="inline-flex items-center text-sm text-primary-600 hover:text-primary-500"
-          >
-            <ArrowLeft className="h-4 w-4 mr-1" />
-            Back to Checkout
+    <ShopContainer className="pt-6 sm:pt-10">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <Link to={shopPath('/checkout')} className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900">
+            <ArrowLeft className="h-4 w-4" />
+            Back to details
           </Link>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">Delivery &amp; payment</h1>
         </div>
+        <CheckoutSteps current={2} />
+      </div>
 
-        <div className="lg:grid lg:grid-cols-2 lg:gap-x-12 xl:gap-x-16">
-          {/* Shipping Methods */}
-          <div>
-            <h2 className="text-lg font-medium text-gray-900 mb-6">
-              Choose Shipping Method
-            </h2>
-
-            {loading ? (
-              <div className="space-y-4">
-                {[...Array(3)].map((_, i) => (
-                  <div key={i} className="border border-gray-200 rounded-lg p-4 animate-pulse">
-                    <div className="h-4 bg-gray-100 rounded w-1/3 mb-2"></div>
-                    <div className="h-3 bg-gray-100 rounded w-1/4"></div>
+      <div className="mt-8 grid gap-8 lg:grid-cols-12 lg:items-start">
+        <div className="space-y-6 lg:col-span-7">
+          {/* Review items */}
+          <Panel title="Review items">
+            <ul className="divide-y divide-gray-100">
+              {cartItems.map((item) => (
+                <li key={item.id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
+                  <ProductImage src={item.image} alt={item.name} className="h-16 w-16 shrink-0 rounded-xl" />
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-sm font-semibold text-gray-900">{item.name}</p>
+                    <p className="text-xs text-gray-500">Quantity: {item.quantity}</p>
                   </div>
+                  <PriceTag value={item.price * item.quantity} currency={currency} size="sm" />
+                </li>
+              ))}
+            </ul>
+          </Panel>
+
+          {/* Shipping methods */}
+          <Panel title="Delivery method">
+            {loading ? (
+              <div className="space-y-3">
+                {[...Array(3)].map((_, i) => (
+                  <div key={i} className="h-16 animate-pulse rounded-xl bg-gray-100" />
                 ))}
               </div>
             ) : shippingMethods.length === 0 ? (
-              <div className="text-center py-8">
-                <p className="text-gray-500">No shipping methods available</p>
+              <div className="flex flex-col items-center rounded-xl bg-gray-50 px-4 py-8 text-center">
+                <Truck className="h-8 w-8 text-gray-300" />
+                <p className="mt-2 text-sm font-medium text-gray-900">No delivery methods available</p>
+                <p className="mt-0.5 text-sm text-gray-500">Please contact the shop to arrange delivery.</p>
               </div>
             ) : (
-              <div className="space-y-4">
-                {shippingMethods.map((method) => (
-                  <div
-                    key={method.id}
-                    className={`border rounded-lg p-4 cursor-pointer transition-colors ${
-                      selectedShipping === method.id
-                        ? 'border-primary-500 bg-primary-50'
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                    onClick={() => setSelectedShipping(method.id)}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center">
-                        <div className={`w-4 h-4 rounded-full border-2 mr-3 flex items-center justify-center ${
-                          selectedShipping === method.id
-                            ? 'border-primary-500 bg-primary-500'
-                            : 'border-gray-300'
-                        }`}>
-                          {selectedShipping === method.id && (
-                            <Check className="w-2 h-2 text-white" />
-                          )}
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-medium text-gray-900">
-                            {method.name}
-                          </h3>
-                          {method.location && (
-                            <p className="text-sm text-gray-500">{method.location}</p>
-                          )}
-                        </div>
-                      </div>
-                      <div className="text-sm font-medium text-gray-900">
-                        {method.cost === 0 ? 'Free' : `${formatCurrency(method.cost)} ${shop.business.preferred_currency}`}
-                      </div>
-                    </div>
-                  </div>
-                ))}
+              <div className="space-y-3" role="radiogroup" aria-label="Delivery method">
+                {shippingMethods.map((method) => {
+                  const active = selectedShipping === method.id;
+                  return (
+                    <button
+                      key={method.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setSelectedShipping(method.id)}
+                      className={`flex h-auto w-full items-center justify-start gap-3 rounded-xl border p-4 text-left font-normal shadow-none transition-all ${
+                        active
+                          ? 'border-primary-600 bg-primary-50/50 ring-4 ring-primary-500/10'
+                          : 'border-gray-200 bg-white hover:border-gray-300'
+                      }`}
+                    >
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                          active ? 'border-primary-600 bg-primary-600' : 'border-gray-300'
+                        }`}
+                      >
+                        {active && <Check className="h-3 w-3 text-white" stroke={3} />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-gray-900">{method.name}</span>
+                        {method.location && <span className="block text-sm text-gray-500">{method.location}</span>}
+                      </span>
+                      <span className="shrink-0 text-sm font-semibold text-gray-900">
+                        {method.cost === 0 ? 'Free' : <PriceTag value={method.cost} currency={currency} size="sm" />}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
+          </Panel>
 
-            {/* Customer Information Summary */}
-            <div className="mt-8 bg-gray-50 rounded-lg p-4">
-              <h3 className="text-sm font-medium text-gray-900 mb-3">Delivery Information</h3>
-              <div className="text-sm text-gray-600 space-y-1">
-                <p><span className="font-medium">Name:</span> {checkoutData.fullName}</p>
-                <p><span className="font-medium">Email:</span> {checkoutData.email}</p>
-                <p><span className="font-medium">Phone:</span> {checkoutData.phoneNumber}</p>
-                <p><span className="font-medium">State:</span> {checkoutData.state}</p>
-                <p><span className="font-medium">Address:</span> {checkoutData.address}</p>
+          {/* Delivery information */}
+          <Panel
+            title="Delivery information"
+            action={
+              <Link to={shopPath('/checkout')} className={buttonClass('secondary', 'sm', 'rounded-full')}>
+                <Pencil className="h-3.5 w-3.5" />
+                Edit
+              </Link>
+            }
+          >
+            <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[7rem_1fr]">
+              {deliveryRows.map(([label, value]) => (
+                <div key={label} className="contents">
+                  <dt className="font-medium text-gray-900">{label}</dt>
+                  <dd className="-mt-2 break-words text-gray-600 sm:mt-0">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </Panel>
+        </div>
+
+        {/* Order summary + pay */}
+        <aside className="lg:sticky lg:top-28 lg:col-span-5">
+          <Panel title="Order summary">
+            <dl className="space-y-3 text-sm">
+              <div className="flex justify-between text-gray-600">
+                <dt>Subtotal</dt>
+                <dd><PriceTag value={subtotal} currency={currency} size="sm" /></dd>
               </div>
-            </div>
+              <div className="flex justify-between text-gray-600">
+                <dt>Delivery{selectedMethod ? ` (${selectedMethod.name})` : ''}</dt>
+                <dd>
+                  {selectedMethod ? (
+                    selectedMethod.cost === 0 ? <span className="font-semibold text-emerald-600">Free</span> : <PriceTag value={shippingCost} currency={currency} size="sm" />
+                  ) : (
+                    <span className="text-gray-500">Select a method</span>
+                  )}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between border-t border-gray-100 pt-3">
+                <dt className="text-base font-semibold text-gray-900">Total</dt>
+                <dd><PriceTag value={total} currency={currency} size="lg" /></dd>
+              </div>
+            </dl>
 
             <button
               onClick={initializePaystackPayment}
               disabled={!selectedShipping || processingPayment}
-              className="w-full mt-6 rounded-xl border border-transparent bg-primary-600 px-4 py-3 text-base font-medium text-white shadow-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="mt-6 h-12 w-full gap-2 rounded-full bg-primary-700 px-6 py-0 text-base font-semibold text-white shadow-none hover:bg-primary-800 disabled:bg-gray-200 disabled:text-gray-500"
             >
-              {processingPayment ? 'Processing Payment...' : 'Proceed to payment'}
+              {processingPayment ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  Redirecting to Paystack…
+                </>
+              ) : (
+                <>
+                  <Lock className="h-[18px] w-[18px]" />
+                  Pay securely
+                </>
+              )}
             </button>
-          </div>
-
-          {/* Order Summary */}
-          <div className="mt-10 lg:mt-0">
-            <h2 className="text-lg font-medium text-gray-900 mb-6">Order Summary</h2>
-
-            <div className="bg-gray-50 rounded-lg p-6">
-              {/* Cart Items */}
-              <div className="space-y-4 mb-6">
-                {cartItems.map((item) => (
-                  <div key={item.id} className="flex items-center space-x-4">
-                    <div className="flex-shrink-0">
-                      <div className="h-12 w-12 rounded-xl object-cover object-center bg-gray-100 flex items-center justify-center">
-                        {item.image ? (
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="h-full w-full rounded-xl object-cover object-center"
-                          />
-                        ) : (
-                          <span className="text-gray-400 text-xs">No image</span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h4 className="text-sm font-medium text-gray-900 truncate">
-                        {item.name}
-                      </h4>
-                      <p className="text-sm text-gray-500">
-                        Qty: {item.quantity} × {formatCurrency(item.price)} {shop.business.preferred_currency}
-                      </p>
-                    </div>
-                    <div className="text-sm font-medium text-gray-900">
-                      {formatCurrency(item.price * item.quantity)} {shop.business.preferred_currency}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Order Totals */}
-              <div className="border-t border-gray-200 pt-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <dt className="text-sm text-gray-600">Subtotal</dt>
-                  <dd className="text-sm font-medium text-gray-900">
-                    {formatCurrency(subtotal)} {shop.business.preferred_currency}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-sm text-gray-600">Shipping</dt>
-                  <dd className="text-sm font-medium text-gray-900">
-                    {selectedMethod ? (
-                      selectedMethod.cost === 0 ? 'Free' : `${formatCurrency(shippingCost)} ${shop.business.preferred_currency}`
-                    ) : (
-                      'Select method'
-                    )}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between border-t border-gray-200 pt-2">
-                  <dt className="text-base font-medium text-gray-900">Total</dt>
-                  <dd className="text-base font-medium text-gray-900">
-                    {formatCurrency(total)} {shop.business.preferred_currency}
-                  </dd>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+            <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-xs text-gray-500">
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              You&apos;ll be redirected to Paystack to complete payment.
+            </p>
+          </Panel>
+        </aside>
       </div>
-    </div>
+    </ShopContainer>
   );
 }
