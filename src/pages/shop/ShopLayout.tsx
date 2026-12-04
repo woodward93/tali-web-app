@@ -228,7 +228,6 @@ export function ShopLayout() {
               <p className="font-semibold text-gray-900">Help</p>
               <ul className="mt-3 space-y-2 text-gray-500">
                 <li><Link to={`${base}/checkout`} className="hover:text-gray-900">Checkout</Link></li>
-                <li className="flex items-center gap-1.5"><ShieldCheck className="h-4 w-4" /> Paystack secured</li>
               </ul>
             </div>
           </div>
