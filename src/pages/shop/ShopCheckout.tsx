@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useShop } from '../../hooks/useShop';
 import { useCart } from '../../hooks/useCart';
-import { ArrowLeft, ArrowRight, ShieldCheck, ShoppingCart, Trash2 } from '../../components/ui/icons';
+import { ArrowLeft, ArrowRight, ShoppingCart, Trash2 } from '../../components/ui/icons';
 import { buttonClass } from '../../components/ui';
 import {
   CheckoutSteps,
@@ -256,10 +256,6 @@ export function ShopCheckout() {
               Continue to delivery
               <ArrowRight className="h-[18px] w-[18px]" />
             </button>
-            <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-gray-500">
-              <ShieldCheck className="h-4 w-4" />
-              Secure checkout with Paystack
-            </p>
           </Panel>
         </aside>
       </div>
