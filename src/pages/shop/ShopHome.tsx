@@ -6,7 +6,7 @@ import { buttonClass } from '../../components/ui';
 import {
   ProductCard,
   HeroDecor,
-  HeroImage,
+  HeroIllustration,
   ProductCardSkeleton,
   ProductGrid,
   ProductImage,
@@ -155,7 +155,7 @@ export function ShopHome() {
                 )}
               </div>
             </div>
-            <HeroImage className="mx-auto w-full max-w-[240px] sm:max-w-[280px] md:ml-auto md:mr-0 lg:max-w-sm" />
+            <HeroIllustration className="mx-auto w-full max-w-[220px] drop-shadow-sm sm:max-w-xs md:max-w-md" />
           </div>
         </section>
       </ShopContainer>
