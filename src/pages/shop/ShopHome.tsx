@@ -6,7 +6,7 @@ import { buttonClass } from '../../components/ui';
 import {
   ProductCard,
   HeroDecor,
-  HeroIllustration,
+  HeroImage,
   ProductCardSkeleton,
   ProductGrid,
   ProductImage,
@@ -133,7 +133,7 @@ export function ShopHome() {
     <div className="pb-4">
       {/* Hero */}
       <ShopContainer className="pt-4 sm:pt-6">
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-50 via-primary-50 to-primary-100/70">
+        <section className="relative overflow-hidden rounded-3xl bg-primary-50">
           <HeroDecor />
           <div className="relative grid items-center gap-8 px-6 py-12 sm:px-10 sm:py-16 md:grid-cols-2 lg:px-16 lg:py-20">
             <div>
@@ -155,7 +155,7 @@ export function ShopHome() {
                 )}
               </div>
             </div>
-            <HeroIllustration className="mx-auto w-full max-w-[220px] drop-shadow-sm sm:max-w-xs md:max-w-md" />
+            <HeroImage className="mx-auto w-full max-w-[240px] sm:max-w-[280px] md:ml-auto md:mr-0 lg:max-w-sm" />
           </div>
         </section>
       </ShopContainer>
