@@ -15,6 +15,7 @@ import {
   IconArrowLeft,
   IconArrowRight,
   IconArrowUpRight,
+  IconBalloon,
   IconBolt,
   IconBuilding,
   IconBuildingBank,
@@ -32,8 +33,10 @@ import {
   IconCircleX,
   IconCoins,
   IconCommand,
+  IconConfetti,
   IconCreditCard,
   IconCurrencyDollar,
+  IconDiscount,
   IconDots,
   IconEdit,
   IconExternalLink,
@@ -108,6 +111,7 @@ export const ArrowDownRight = themed(IconArrowDownRight, 'ArrowDownRight');
 export const ArrowLeft = themed(IconArrowLeft, 'ArrowLeft');
 export const ArrowRight = themed(IconArrowRight, 'ArrowRight');
 export const ArrowUpRight = themed(IconArrowUpRight, 'ArrowUpRight');
+export const Balloon = themed(IconBalloon, 'Balloon');
 export const BarChart2 = themed(IconChartBar, 'BarChart2');
 export const Brain = themed(IconSparkles, 'Brain');
 export const Building2 = themed(IconBuilding, 'Building2');
@@ -122,7 +126,9 @@ export const ChevronUp = themed(IconChevronUp, 'ChevronUp');
 export const ChevronsUpDown = themed(IconSelector, 'ChevronsUpDown');
 export const Coins = themed(IconCoins, 'Coins');
 export const Command = themed(IconCommand, 'Command');
+export const Confetti = themed(IconConfetti, 'Confetti');
 export const CreditCard = themed(IconCreditCard, 'CreditCard');
+export const Discount = themed(IconDiscount, 'Discount');
 export const DollarSign = themed(IconCurrencyDollar, 'DollarSign');
 export const MoreHorizontal = themed(IconDots, 'MoreHorizontal');
 export const Edit2 = themed(IconEdit, 'Edit2');

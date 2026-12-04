@@ -20,6 +20,7 @@ interface CartContextType {
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
+const CART_EVENT = 'shop-cart-updated';
 
 export function useCart() {
   const context = useContext(CartContext);
@@ -31,8 +32,27 @@ export function useCart() {
     });
 
     useEffect(() => {
-      localStorage.setItem('shop-cart', JSON.stringify(cartItems));
+      const serialized = JSON.stringify(cartItems);
+      if (localStorage.getItem('shop-cart') !== serialized) {
+        localStorage.setItem('shop-cart', serialized);
+        // Let other components using this hook (e.g. the header cart badge) update
+        window.dispatchEvent(new Event(CART_EVENT));
+      }
     }, [cartItems]);
+
+    // Stay in sync with changes made by other components or browser tabs
+    useEffect(() => {
+      const sync = () => {
+        const saved = localStorage.getItem('shop-cart') || '[]';
+        setCartItems(prev => (JSON.stringify(prev) === saved ? prev : JSON.parse(saved)));
+      };
+      window.addEventListener(CART_EVENT, sync);
+      window.addEventListener('storage', sync);
+      return () => {
+        window.removeEventListener(CART_EVENT, sync);
+        window.removeEventListener('storage', sync);
+      };
+    }, []);
 
     const addToCart = (product: any, quantity: number) => {
       setCartItems(prev => {

@@ -89,11 +89,13 @@ export default {
         "fade-in": { from: { opacity: "0" }, to: { opacity: "1" } },
         "slide-up": { from: { opacity: "0", transform: "translateY(12px)" }, to: { opacity: "1", transform: "translateY(0)" } },
         "scale-in": { from: { opacity: "0", transform: "scale(.97)" }, to: { opacity: "1", transform: "scale(1)" } },
+        float: { "0%, 100%": { transform: "translateY(0) rotate(var(--tw-rotate, 0))" }, "50%": { transform: "translateY(-10px) rotate(var(--tw-rotate, 0))" } },
       },
       animation: {
         "fade-in": "fade-in .15s ease-out",
         "slide-up": "slide-up .22s cubic-bezier(.2,.8,.2,1)",
         "scale-in": "scale-in .16s ease-out",
+        float: "float 6s ease-in-out infinite",
       },
       fontSize: {
         "tremor-label": ["0.75rem"],
