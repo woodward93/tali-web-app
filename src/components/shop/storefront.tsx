@@ -5,7 +5,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { Check, Minus, Package, Plus, ShoppingCart } from '../ui/icons';
+import {
+  Balloon,
+  Check,
+  Confetti,
+  Discount,
+  Gift,
+  Heart,
+  Minus,
+  Package,
+  Plus,
+  ShoppingBag,
+  ShoppingCart,
+  Sparkles,
+  Star,
+  Tag,
+} from '../ui/icons';
 import { formatCurrency } from '../../lib/format';
 import type { ShopProduct } from '../../types/shop';
 
@@ -376,5 +391,115 @@ export function Panel({
       )}
       {children}
     </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Hero art                                                                   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Generic shopping illustration (bags, gift box, price tag) in tali's palette.
+ * Drawn inline so it suits any kind of shop and never depends on an upload.
+ */
+export function HeroIllustration({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 420 400" className={className} role="img" aria-label="Shopping bags and gifts">
+      <defs>
+        <linearGradient id="hero-bag-a" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#3385FF" />
+          <stop offset="1" stopColor="#0052CC" />
+        </linearGradient>
+        <linearGradient id="hero-bag-b" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#FBBF24" />
+          <stop offset="1" stopColor="#F59E0B" />
+        </linearGradient>
+        <linearGradient id="hero-box" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#34D399" />
+          <stop offset="1" stopColor="#059669" />
+        </linearGradient>
+      </defs>
+
+      {/* backdrop */}
+      <circle cx="210" cy="200" r="170" fill="#fff" />
+      <circle cx="210" cy="200" r="170" fill="none" stroke="#CCE0FF" strokeWidth="2" strokeDasharray="4 10" />
+      <ellipse cx="210" cy="338" rx="150" ry="14" fill="#003D99" opacity=".08" />
+
+      {/* big blue bag */}
+      <path d="M150 128c0-30 18-50 45-50s45 20 45 50" fill="none" stroke="#003D99" strokeWidth="10" strokeLinecap="round" />
+      <rect x="110" y="118" width="170" height="215" rx="20" fill="url(#hero-bag-a)" />
+      <rect x="110" y="118" width="170" height="34" rx="20" fill="#003D99" opacity=".25" />
+      <circle cx="155" cy="150" r="7" fill="#002966" opacity=".6" />
+      <circle cx="235" cy="150" r="7" fill="#002966" opacity=".6" />
+      <path d="M170 230l18 18 34-36" fill="none" stroke="#fff" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".95" />
+
+      {/* yellow bag */}
+      <path d="M268 190c0-22 13-36 32-36s32 14 32 36" fill="none" stroke="#B45309" strokeWidth="8" strokeLinecap="round" />
+      <rect x="240" y="182" width="120" height="152" rx="16" fill="url(#hero-bag-b)" />
+      <rect x="240" y="182" width="120" height="26" rx="16" fill="#B45309" opacity=".2" />
+      <path d="M282 262h36M300 244v36" stroke="#fff" strokeWidth="9" strokeLinecap="round" opacity=".9" />
+
+      {/* gift box */}
+      <rect x="62" y="262" width="92" height="74" rx="10" fill="url(#hero-box)" />
+      <rect x="54" y="246" width="108" height="24" rx="8" fill="#10B981" />
+      <rect x="100" y="246" width="16" height="90" fill="#fff" opacity=".9" />
+      <path d="M108 246c-10-22-36-22-34-6 2 12 22 8 34 6zm0 0c10-22 36-22 34-6-2 12-22 8-34 6z" fill="#fff" opacity=".95" />
+
+      {/* price tag */}
+      <g transform="rotate(18 340 100)">
+        <path d="M300 78h62l18 22-18 22h-62a8 8 0 0 1-8-8V86a8 8 0 0 1 8-8z" fill="#F43F5E" />
+        <circle cx="360" cy="100" r="5" fill="#fff" />
+        <text x="318" y="107" fontFamily="inherit" fontSize="20" fontWeight="800" fill="#fff">%</text>
+      </g>
+
+      {/* sparkles */}
+      <path d="M78 120l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" fill="#FBBF24" />
+      <path d="M358 260l4 9 9 4-9 4-4 9-4-9-9-4 9-4z" fill="#0066FF" opacity=".7" />
+      <circle cx="96" cy="196" r="5" fill="#F43F5E" opacity=".7" />
+      <circle cx="372" cy="196" r="4" fill="#10B981" />
+      <circle cx="236" cy="62" r="5" fill="#0066FF" opacity=".5" />
+    </svg>
+  );
+}
+
+/** Soft, floating shopping icons scattered behind the hero content. */
+export function HeroDecor() {
+  const items = [
+    { Icon: ShoppingCart, cls: 'hidden sm:block left-[4%] top-[10%] h-10 w-10 rotate-[-12deg] text-primary-300', delay: '0s' },
+    { Icon: ShoppingBag, cls: 'hidden sm:block left-[42%] top-[6%] h-9 w-9 rotate-[10deg] text-primary-200', delay: '1.2s' },
+    { Icon: Balloon, cls: 'right-[6%] top-[8%] h-12 w-12 rotate-[8deg] text-rose-300', delay: '0.6s' },
+    { Icon: Balloon, cls: 'right-[2%] top-[30%] h-8 w-8 rotate-[-6deg] text-amber-300', delay: '2s' },
+    { Icon: Gift, cls: 'hidden sm:block left-[46%] bottom-[10%] h-9 w-9 rotate-[-8deg] text-emerald-300', delay: '1.6s' },
+    { Icon: Tag, cls: 'left-[2%] bottom-[14%] h-9 w-9 rotate-[20deg] text-amber-300', delay: '0.9s' },
+    { Icon: Discount, cls: 'hidden sm:block left-[30%] bottom-[4%] h-7 w-7 text-rose-300', delay: '2.4s' },
+    { Icon: Sparkles, cls: 'hidden sm:block left-[36%] top-[22%] h-6 w-6 text-amber-400', delay: '0.3s' },
+    { Icon: Star, cls: 'hidden sm:block right-[40%] top-[14%] h-5 w-5 text-primary-300', delay: '1.8s' },
+    { Icon: Heart, cls: 'hidden sm:block right-[44%] bottom-[18%] h-6 w-6 text-rose-300', delay: '2.8s' },
+    { Icon: Confetti, cls: 'right-[8%] bottom-[8%] h-9 w-9 rotate-[12deg] text-primary-300', delay: '1s' },
+  ];
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+      {/* soft colour washes */}
+      <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary-200/50 blur-3xl" />
+      <div className="absolute -bottom-32 left-1/4 h-72 w-72 rounded-full bg-amber-100/70 blur-3xl" />
+      {/* dotted texture */}
+      <div
+        className="absolute inset-0 opacity-[0.35]"
+        style={{
+          backgroundImage: 'radial-gradient(#99C2FF 1px, transparent 1px)',
+          backgroundSize: '22px 22px',
+          maskImage: 'linear-gradient(to right, black, transparent 60%)',
+          WebkitMaskImage: 'linear-gradient(to right, black, transparent 60%)',
+        }}
+      />
+      {items.map(({ Icon, cls, delay }, i) => (
+        <Icon
+          key={i}
+          className={clsx('absolute opacity-70 motion-safe:animate-float', cls)}
+          style={{ animationDelay: delay }}
+          stroke={1.5}
+        />
+      ))}
+    </div>
   );
 }

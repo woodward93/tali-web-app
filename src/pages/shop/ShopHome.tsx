@@ -5,6 +5,8 @@ import { ArrowRight, CreditCard, Package, ShieldCheck, Truck } from '../../compo
 import { buttonClass } from '../../components/ui';
 import {
   ProductCard,
+  HeroDecor,
+  HeroIllustration,
   ProductCardSkeleton,
   ProductGrid,
   ProductImage,
@@ -123,7 +125,6 @@ export function ShopHome() {
   if (!shop) return null;
 
   const currency = shop.business.preferred_currency;
-  const heroProduct = [...featuredProducts, ...otherProducts].find((p) => p.images?.length);
   const hasProducts = featuredProducts.length > 0 || otherProducts.length > 0;
   const gridProducts = featuredProducts.length > 0 ? featuredProducts : otherProducts.slice(0, 8);
   const railProducts = featuredProducts.length > 0 ? otherProducts : otherProducts.slice(8);
@@ -132,18 +133,17 @@ export function ShopHome() {
     <div className="pb-4">
       {/* Hero */}
       <ShopContainer className="pt-4 sm:pt-6">
-        <section className="relative overflow-hidden rounded-3xl bg-primary-50">
-          <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary-100/70 blur-2xl" />
-          <div className="relative grid items-center gap-6 px-6 py-10 sm:px-10 sm:py-14 md:grid-cols-2 lg:px-16 lg:py-16">
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-50 via-primary-50 to-primary-100/70">
+          <HeroDecor />
+          <div className="relative grid items-center gap-8 px-6 py-12 sm:px-10 sm:py-16 md:grid-cols-2 lg:px-16 lg:py-20">
             <div>
-              <p className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-primary-700 shadow-sm">
-                <span className="h-1.5 w-1.5 rounded-full bg-primary-600" />
-                Welcome to {shop.name}
-              </p>
-              <h1 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight text-primary-900 sm:text-4xl lg:text-5xl">
-                {shop.description || `Discover the best of ${shop.name}`}
+              <h1 className="text-4xl font-extrabold leading-[1.05] tracking-tight text-primary-900 sm:text-5xl lg:text-6xl">
+                {shop.name}
               </h1>
-              <div className="mt-7 flex flex-wrap gap-3">
+              {shop.description && (
+                <p className="mt-4 max-w-lg text-base leading-relaxed text-gray-600 sm:text-lg">{shop.description}</p>
+              )}
+              <div className="mt-8 flex flex-wrap gap-3">
                 <Link to={shopPath('/products')} className={buttonClass('primary', 'lg', 'rounded-full bg-primary-700 px-7 hover:bg-primary-800')}>
                   Shop now
                   <ArrowRight className="h-[18px] w-[18px]" />
@@ -155,23 +155,7 @@ export function ShopHome() {
                 )}
               </div>
             </div>
-            {heroProduct && (
-              <Link
-                to={shopPath(`/products/${heroProduct.id}`)}
-                className="group relative mx-auto hidden aspect-square w-full max-w-sm md:block"
-              >
-                <div className="absolute inset-6 rounded-full bg-white shadow-xl shadow-primary-900/5" />
-                <ProductImage
-                  src={heroProduct.images[0]}
-                  alt={heroProduct.name}
-                  className="absolute inset-10 rounded-full bg-transparent"
-                  imgClassName="transition-transform duration-500 group-hover:scale-105"
-                />
-                <span className="absolute bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white px-4 py-2 text-sm font-semibold text-gray-900 shadow-card">
-                  {heroProduct.name}
-                </span>
-              </Link>
-            )}
+            <HeroIllustration className="mx-auto w-full max-w-[220px] drop-shadow-sm sm:max-w-xs md:max-w-md" />
           </div>
         </section>
       </ShopContainer>
