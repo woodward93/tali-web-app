@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { ShoppingCart, Menu, X, Search, ShieldCheck, Store, ArrowRight } from '../../components/ui/icons';
+import { ShoppingCart, Menu, X, Search, ShieldCheck, Store } from '../../components/ui/icons';
 import { Logo, Spinner, buttonClass } from '../../components/ui';
 import { ShopContainer } from '../../components/shop/storefront';
 import { useShop } from '../../hooks/useShop';
@@ -104,21 +104,6 @@ export function ShopLayout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
-      {/* Announcement bar */}
-      <div className="bg-primary-700 text-white">
-        <ShopContainer className="flex h-9 items-center justify-center gap-2 text-xs font-medium sm:justify-between">
-          <span className="hidden items-center gap-1.5 sm:inline-flex">
-            <ShieldCheck className="h-4 w-4 text-primary-200" />
-            Secure checkout with Paystack
-          </span>
-          <Link to={`${base}/products`} className="inline-flex items-center gap-1.5 hover:underline">
-            Shop all products from {shop.name}
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-          <span className="hidden sm:inline">Fast, reliable delivery</span>
-        </ShopContainer>
-      </div>
-
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-gray-100 bg-white/90 backdrop-blur-md">
         <ShopContainer>
