@@ -45,14 +45,14 @@ export async function issueDocument(ctx: LinkedCtx, params: Record<string, unkno
   const pdf = await renderPdf(ctx, tx, docType, number);
 
   const path = `${ctx.business.id}/${docId}.pdf`;
-  const { error: upErr } = await ctx.db.storage
+  const { error: upErr } = await ctx.admin.storage
     .from(BUCKET)
     .upload(path, pdf, { contentType: 'application/pdf', upsert: true });
   if (upErr) {
     console.error('Upload failed', upErr);
     throw new AgentError('DB_ERROR', `Could not save the ${docType} PDF.`);
   }
-  const { data: signed, error: signErr } = await ctx.db.storage.from(BUCKET).createSignedUrl(path, LINK_TTL_SECONDS);
+  const { data: signed, error: signErr } = await ctx.admin.storage.from(BUCKET).createSignedUrl(path, LINK_TTL_SECONDS);
   if (signErr || !signed) throw new AgentError('DB_ERROR', `Could not create a link for the ${docType}.`);
 
   const safeBiz = ctx.business.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') || 'Tali';

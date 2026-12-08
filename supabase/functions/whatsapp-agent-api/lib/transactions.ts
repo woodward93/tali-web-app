@@ -3,6 +3,7 @@
 import { AgentError, fromDbError, likeEscape, num, oneOf, round2, shortRef, str } from './util.ts';
 import type { LinkedCtx } from './context.ts';
 import { type InventoryRow, LOW_STOCK_AT, resolveItem } from './inventory.ts';
+import { callTaliFunction } from './edge.ts';
 import { dayBounds, type Period, PERIODS, resolveRange, transactionDate } from './dates.ts';
 
 const PAYMENT_METHODS = ['cash', 'card', 'bank_transfer', 'mobile_money'] as const;
@@ -117,7 +118,8 @@ export async function recordTransaction(ctx: LinkedCtx, params: Record<string, u
   for (const [index, raw] of rawItems.entries()) {
     const line = (raw ?? {}) as Record<string, unknown>;
     const ref = str(line.item ?? line.item_id ?? line.name, `items[${index}].item`, { required: true, max: 200 })!;
-    const qty = num(line.quantity ?? 1, `items[${index}].quantity`, { min: 0.0001 })!;
+    const qty = num(line.quantity ?? 1, `items[${index}].quantity`, { min: 1 })!;
+    if (!Number.isInteger(qty)) throw new AgentError('VALIDATION', 'Quantities must be whole numbers.');
     const item = await resolveItem(ctx, ref);
     const unitOverride = num(line.unit_price, `items[${index}].unit_price`, { min: 0 });
     const unit =
@@ -153,6 +155,9 @@ export async function recordTransaction(ctx: LinkedCtx, params: Record<string, u
   // Same item snapshot shape the web app stores in transactions.items.
   const items = lines.map(({ item, qty, unit }) => ({
     id: item.id,
+    business_id: ctx.business.id,
+    category_id: item.category_id ?? null,
+    description: item.description ?? '',
     name: item.name,
     sku: item.sku ?? null,
     type: item.type,
@@ -186,37 +191,36 @@ export async function recordTransaction(ctx: LinkedCtx, params: Record<string, u
 
   const contact = await findOrCreateContact(ctx, type === 'sale' ? 'customer' : 'supplier', contactName, contactPhone);
 
-  const { data: tx, error } = await ctx.db
-    .from('transactions')
-    .insert({
-      business_id: ctx.business.id,
-      contact_id: contact.id,
+  // Saved through Tali's own save-transaction function (also writes payment_history).
+  // Stock for products sold is reduced by the database trigger on transactions.
+  const tx = await callTaliFunction<{ id: string }>(
+    ctx,
+    'save-transaction',
+    {
       type,
       items,
       subtotal,
       discount,
       total,
-      amount_paid: amountPaid,
       payment_method: paymentMethod,
       payment_status: paymentStatus,
+      amount_paid: amountPaid,
       date,
-    })
-    .select('id')
-    .single();
-  if (error) throw fromDbError(error, `record the ${type}`);
+      contact_id: contact.id,
+    },
+    `record the ${type}`,
+  );
 
-  // Update stock like the web app: sales take stock out, expenses (purchases) put it in.
   const stock: Array<{ item: string; quantity: number; low_stock: boolean }> = [];
-  const perItem = new Map<string, { item: InventoryRow; qty: number }>();
-  for (const l of lines) {
-    if (l.item.type !== 'product') continue;
-    const cur = perItem.get(l.item.id) ?? { item: l.item, qty: 0 };
-    cur.qty += l.qty;
-    perItem.set(l.item.id, cur);
-  }
-  for (const { item, qty } of perItem.values()) {
-    const after = await changeStock(ctx, item.id, type === 'sale' ? -qty : qty);
-    if (after !== null) stock.push({ item: item.name, quantity: after, low_stock: after <= LOW_STOCK_AT });
+  if (type === 'sale') {
+    const productIds = [...new Set(lines.filter((l) => l.item.type === 'product').map((l) => l.item.id))];
+    if (productIds.length) {
+      const { data: after } = await ctx.db.from('inventory_items').select('name, quantity').in('id', productIds);
+      for (const a of after ?? []) {
+        const q = Number(a.quantity ?? 0);
+        stock.push({ item: a.name, quantity: q, low_stock: q <= LOW_STOCK_AT });
+      }
+    }
   }
 
   return {
@@ -345,15 +349,15 @@ export async function recordPayment(ctx: LinkedCtx, params: Record<string, unkno
   }
   const paid = round2(before + pay);
   const status = paid >= total ? 'paid' : 'partially_paid';
-  const patch: Record<string, unknown> = { amount_paid: paid, payment_status: status };
-  if (params.payment_method) patch.payment_method = oneOf(params.payment_method, 'payment_method', PAYMENT_METHODS);
+  const method = params.payment_method ? oneOf(params.payment_method, 'payment_method', PAYMENT_METHODS) : undefined;
 
-  const { error } = await ctx.db
-    .from('transactions')
-    .update(patch)
-    .eq('id', tx.id)
-    .eq('business_id', ctx.business.id);
-  if (error) throw fromDbError(error, 'record the payment');
+  // Tali's save-transaction updates the sale and logs the payment in payment_history.
+  await callTaliFunction(
+    ctx,
+    'save-transaction',
+    { id: tx.id, amount_paid: paid, payment_status: status, ...(method ? { payment_method: method } : {}) },
+    'record the payment',
+  );
   return {
     ref: shortRef(tx.id),
     transaction_id: tx.id,
@@ -372,21 +376,25 @@ export async function deleteTransaction(ctx: LinkedCtx, params: Record<string, u
   const restoreStock = params.restore_stock !== false && params.restore_stock !== 'false';
   const tx = await findTransaction(ctx, ref);
 
-  const { error: docErr } = await ctx.db.from('receipts_invoices').delete().eq('transaction_id', tx.id);
-  if (docErr) throw fromDbError(docErr, 'delete the receipts for this transaction');
-  const { error } = await ctx.db
-    .from('transactions')
-    .delete()
-    .eq('id', tx.id)
-    .eq('business_id', ctx.business.id);
-  if (error) throw fromDbError(error, 'delete the transaction');
+  // Tali's delete-transaction removes the transaction and its receipts/invoices.
+  await callTaliFunction(ctx, 'delete-transaction', { transaction_id: tx.id }, 'delete the transaction');
 
+  // The database trigger took stock out when the sale was recorded; put it back.
   const restored: Array<{ item: string; quantity: number }> = [];
-  if (restoreStock) {
+  if (restoreStock && tx.type === 'sale') {
     for (const line of tx.items ?? []) {
-      if (line.type !== 'product' || !line.id) continue;
-      const delta = tx.type === 'sale' ? line.quantity_selected : -line.quantity_selected;
-      const after = await changeStock(ctx, line.id, delta);
+      const qty = Math.round(Number(line.quantity_selected) || 0);
+      if (qty <= 0 || !line.name) continue;
+      const { data: item } = await ctx.db
+        .from('inventory_items')
+        .select('id')
+        .eq('business_id', ctx.business.id)
+        .eq('name', line.name)
+        .eq('type', 'product')
+        .limit(1)
+        .maybeSingle();
+      if (!item) continue;
+      const after = await changeStock(ctx, item.id, qty);
       if (after !== null) restored.push({ item: line.name, quantity: after });
     }
   }

@@ -11,6 +11,8 @@ export const PERIODS = [
   'this_month',
   'last_month',
   'last_30_days',
+  'last_3_months',
+  'last_6_months',
   'this_quarter',
   'this_year',
   'last_year',
@@ -97,6 +99,10 @@ export function resolveRange(period: Period, tz: string, now = new Date(), from?
       return { from: mid(t.y, t.m - 1, 1), to: mid(t.y, t.m, 1), label: 'Last month' };
     case 'last_30_days':
       return { from: mid(t.y, t.m, t.d - 29), to: tomorrow, label: 'Last 30 days' };
+    case 'last_3_months':
+      return { from: mid(t.y, t.m - 3, t.d + 1), to: tomorrow, label: 'Last 3 months' };
+    case 'last_6_months':
+      return { from: mid(t.y, t.m - 6, t.d + 1), to: tomorrow, label: 'Last 6 months' };
     case 'this_quarter': {
       const qm = Math.floor(t.m / 3) * 3;
       return { from: mid(t.y, qm, 1), to: tomorrow, label: 'This quarter' };

@@ -8,8 +8,11 @@
 //
 // Identity: `wa_id` is the sender's WhatsApp number as delivered by Meta's
 // webhook. n8n fills it in from the trigger, never from the language model, so
-// the model cannot act on another number's business. Every business action is
-// scoped to the business linked to that number in `whatsapp_links`.
+// the model cannot act on another number's business. The number must match the
+// phone saved in the user's Tali profile (user_profiles.phone). The gateway then
+// signs in as that user and works through Tali's own edge functions
+// (save-transaction, delete-transaction, get-analytics-data,
+// get-dashboard-metrics) and row level security, like the web app does.
 //
 // Responses are always HTTP 200 JSON, `{ ok: true, data }` or
 // `{ ok: false, error: { code, message, details } }`, so the agent can read and
@@ -20,8 +23,8 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { AgentError, json, normalizeWaId, safeEqual } from './lib/util.ts';
-import { type Ctx, type Env, type LinkedCtx, requireLinked } from './lib/context.ts';
-import { requestLinkCode, session, signup, unlink, verifyLinkCode } from './lib/account.ts';
+import type { Ctx, Env, LinkedCtx } from './lib/context.ts';
+import { identify, session } from './lib/identity.ts';
 import { adjustStock, deleteItem, listItems, upsertItem } from './lib/inventory.ts';
 import {
   deleteTransaction,
@@ -35,12 +38,19 @@ import { issueDocument } from './lib/documents.ts';
 
 type Params = Record<string, unknown>;
 
-const publicActions: Record<string, (ctx: Ctx, p: Params) => Promise<unknown>> = {
-  session,
-  signup,
-  request_link_code: requestLinkCode,
-  verify_link_code: verifyLinkCode,
+const publicActions: Record<string, (ctx: Ctx, p: Params) => Promise<unknown>> = { session };
+
+const NOT_LINKED: Record<string, string> = {
+  unregistered: 'This WhatsApp number is not on any Tali profile. The user must add it to their profile in the Tali web app.',
+  ambiguous: 'This WhatsApp number is on more than one Tali profile. The user must remove it from the accounts they do not use.',
+  no_business: 'This Tali account has no business profile yet. The user must complete it in the Tali web app.',
 };
+
+async function requireUser(ctx: Ctx): Promise<LinkedCtx> {
+  const who = await identify(ctx);
+  if (who.status === 'ok') return who.ctx;
+  throw new AgentError(`NOT_LINKED_${who.status.toUpperCase()}`, NOT_LINKED[who.status]);
+}
 
 const businessActions: Record<string, (ctx: LinkedCtx, p: Params) => Promise<unknown>> = {
   business_profile: async (ctx) => ({
@@ -51,7 +61,6 @@ const businessActions: Record<string, (ctx: LinkedCtx, p: Params) => Promise<unk
     timezone: ctx.tz,
     web_app: ctx.env.appUrl,
   }),
-  unlink: (ctx) => unlink(ctx),
   list_items: listItems,
   upsert_item: upsertItem,
   adjust_stock: adjustStock,
@@ -73,12 +82,12 @@ function loadEnv(): Env {
   };
   return {
     supabaseUrl: need('SUPABASE_URL'),
+    anonKey: need('SUPABASE_ANON_KEY'),
     serviceRoleKey: need('SUPABASE_SERVICE_ROLE_KEY'),
     agentSecret: need('WHATSAPP_AGENT_SECRET'),
     appUrl: (Deno.env.get('TALI_APP_URL') ?? 'https://app.tali.ng').replace(/\/+$/, ''),
-    resendApiKey: Deno.env.get('RESEND_API_KEY') ?? undefined,
-    emailFrom: Deno.env.get('WHATSAPP_EMAIL_FROM') ?? 'Tali <no-reply@tali.ng>',
     defaultTimeZone: Deno.env.get('TALI_DEFAULT_TIMEZONE') ?? 'Africa/Lagos',
+    defaultCallingCode: Deno.env.get('TALI_DEFAULT_CALLING_CODE') ?? '234',
   };
 }
 
@@ -117,7 +126,7 @@ Deno.serve(async (req) => {
     }
 
     const ctx: Ctx = {
-      db: createClient(env.supabaseUrl, env.serviceRoleKey, {
+      admin: createClient(env.supabaseUrl, env.serviceRoleKey, {
         auth: { persistSession: false, autoRefreshToken: false },
       }),
       env,
@@ -128,7 +137,7 @@ Deno.serve(async (req) => {
     if (publicActions[action]) {
       data = await publicActions[action](ctx, params);
     } else if (businessActions[action]) {
-      data = await businessActions[action](await requireLinked(ctx), params);
+      data = await businessActions[action](await requireUser(ctx), params);
     } else {
       throw new AgentError('UNKNOWN_ACTION', `Unknown action "${action}".`);
     }

@@ -1,95 +1,79 @@
 # Tali WhatsApp agent (n8n)
 
-Tali users chat with a WhatsApp number to record sales and expenses, manage products and services, track who owes them, send receipts and invoices, and ask how the business is doing. New users can sign up from WhatsApp; existing users connect their account with a code sent to their email. Everything is written to the existing Tali Supabase database, so it shows up in the web app straight away.
+Tali users chat with the Tali WhatsApp number to record sales and expenses, take payments, manage products and stock, send receipts and invoices, and see reports. They are recognised by their WhatsApp number matching the phone in their Tali profile, and everything is saved to their own account in the Tali Supabase project (`mrdjlcvybphxeqmnbtpi`), so it shows in the web app straight away.
 
-## How it fits together
+Every message users can see is listed in [MESSAGES.md](MESSAGES.md).
+
+## How it works
 
 ```
-WhatsApp user
-   │  (Meta WhatsApp Cloud API webhook)
-   ▼
-n8n: WhatsApp Trigger → Extract message → Typing indicator → Tali session ─┐
-                                                                           ▼
-     Tali Agent (Claude claude-opus-5-5, Postgres chat memory, 16 HTTP tools)
-                                                                           │
-     Prepare replies → Send text / Send document (receipt or invoice PDF) ◄┘
-   │
-   │  every tool: POST { action, wa_id, params }  + header x-tali-agent-secret
-   ▼
-Supabase edge function: whatsapp-agent-api  (service role, scoped to the linked business)
-   ▼
-Tali Postgres: businesses, user_profiles, contacts, inventory_items, transactions, receipts_invoices
-              + whatsapp_links, whatsapp_link_codes, whatsapp_processed_messages, n8n_chat_histories
+WhatsApp ──► n8n: Trigger → Extract message → Typing… → Tali session → Route
+                                                                         │
+             fixed replies ◄── menu, hi/hello, not registered, voice note ┤
+                                                                         ▼
+                          Tali Agent (Claude + chat memory + 12 Tali tools)
+                                                                         │
+             Send to WhatsApp ◄── text + buttons, menu list, receipt PDFs ┘
+
+Every tool → whatsapp-agent-api (edge function, shared secret)
+   1. finds the user: WhatsApp number = user_profiles.phone (any format)
+   2. signs in as that user (server-side session, cached in whatsapp_sessions)
+   3. works as the user, like the web app:
+        save-transaction      sales, expenses, payments (also writes payment_history)
+        delete-transaction    deletes a transaction and its receipts
+        get-analytics-data    reports for 1M / 3M / 6M / YTD / ALL
+        get-dashboard-metrics money owed, low stock
+        tables with RLS       products, contacts, receipts_invoices, short-period reports
 ```
 
-Design choices worth knowing:
-
-- **All business logic lives in one edge function**, not in n8n nodes. It mirrors the web app (same item snapshot in `transactions.items`, same stock updates, same receipt/invoice rule, same "low stock = 5 or fewer" rule), and DB triggers such as plan usage limits still apply.
-- **The model never chooses whose data it touches.** `wa_id` comes from Meta's webhook and is written into each tool call by n8n; the model only fills `params`. The function looks up the business linked to that number.
-- **Writes need a "YES"**: the system prompt makes the agent show a summary and wait for confirmation before recording, editing or deleting anything.
-- **Receipts and invoices** are rendered as PDFs on the server, stored in a private bucket, and sent as WhatsApp documents through a signed link that expires after a day. The model never handles the link.
-- **Meta retries** are ignored: each WhatsApp message id is recorded once.
+- **Identity.** The number comes from Meta's webhook and n8n passes it to every tool; the AI only fills in the details, so it cannot reach another user's data. A number saved on two accounts is refused until one is removed.
+- **Existing edge functions do the saving**, so sales behave exactly like the web app: the database trigger reduces stock for products sold, `save-transaction` logs payments in `payment_history`.
+- **Nothing is saved without a Yes.** The agent shows a summary with ✅ Yes / ❌ No buttons first.
+- **Menu always available.** Greetings and `menu` open a WhatsApp list menu (10 options); every reply has a 📋 Menu button.
+- **Receipts and invoices** are rendered as PDFs, stored in the private `whatsapp-documents` bucket and sent as WhatsApp documents through a link that expires after a day.
+- **Meta retries** are ignored: each message id is handled once.
 
 ## Files
 
 | Path | What it is |
 |---|---|
-| `supabase/migrations/20261207120000_whatsapp_agent.sql` | New tables, email lookup function, private `whatsapp-documents` bucket |
-| `supabase/functions/whatsapp-agent-api/` | The tool gateway (Deno). `tests/` has unit tests |
+| `supabase/migrations/20261207120000_whatsapp_agent.sql` | `whatsapp_sessions`, `whatsapp_processed_messages`, `n8n_chat_histories`, phone lookup function, private bucket. **Already applied to the Tali project.** |
+| `supabase/functions/whatsapp-agent-api/` | The gateway (Deno). `tests/` has unit tests |
 | `n8n/tali-whatsapp-agent.json` | Import this into n8n |
-| `n8n/system-prompt.md`, `n8n/build-workflow.mjs` | Source of the workflow. Edit these, then run `node n8n/build-workflow.mjs` to regenerate the JSON |
-
-## What I need from you for the Meta setup
-
-1. **Meta App ID** and **App Secret** (App settings → Basic). n8n's WhatsApp Trigger uses these to register the webhook.
-2. **WhatsApp Business Account ID** (WABA ID).
-3. **Phone number ID** of the Tali WhatsApp number (WhatsApp → API Setup). The workflow reads it from each webhook, so this is just for checking.
-4. **A permanent access token** from a System User in Meta Business Settings with the `whatsapp_business_messaging` and `whatsapp_business_management` permissions, assigned to the app and the WABA. The temporary 24-hour token from API Setup works for a first test only.
-5. Confirmation that the number is **registered and out of test mode** (display name approved), or, while testing, the phone numbers you added as test recipients.
-
-Put these straight into n8n credentials and Supabase secrets, not into chat or into the repo.
+| `n8n/system-prompt.md`, `n8n/build-workflow.mjs` | Source of the workflow. Edit, then run `node n8n/build-workflow.mjs` |
+| `n8n/MESSAGES.md` | Every message users see |
 
 ## Setup
 
-### 1. Database
+### 1. Deploy the gateway function
 
-Apply the migration to the Tali project (Supabase CLI linked to the project, or paste it into the SQL editor):
-
-```bash
-supabase db push
-```
-
-### 2. Edge function
-
-Generate a long random secret and save it; n8n and the function share it:
+Generate the shared secret (keep it for step 3):
 
 ```bash
 openssl rand -hex 32
 ```
 
-Set the function's secrets (`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided automatically; `RESEND_API_KEY` is the one `send-contact-email` already uses):
+From the repository root, with the Supabase CLI logged in:
 
 ```bash
-supabase secrets set WHATSAPP_AGENT_SECRET=<the secret> TALI_APP_URL=https://app.tali.ng WHATSAPP_EMAIL_FROM="Tali <no-reply@tali.ng>" TALI_DEFAULT_TIMEZONE=Africa/Lagos
+supabase secrets set --project-ref mrdjlcvybphxeqmnbtpi WHATSAPP_AGENT_SECRET=<the secret> TALI_APP_URL=https://app.tali.ng
 ```
-
-Deploy it with JWT verification off (the shared secret is the authentication):
 
 ```bash
-supabase functions deploy whatsapp-agent-api --no-verify-jwt
+supabase functions deploy whatsapp-agent-api --project-ref mrdjlcvybphxeqmnbtpi --no-verify-jwt
 ```
 
-Check it answers (should return `{"ok":true,"data":{"duplicate":false,"linked":false,...}}`):
+`--no-verify-jwt` is needed because n8n authenticates with the shared secret, not a user token. Optional secrets: `TALI_DEFAULT_TIMEZONE` (default `Africa/Lagos`) and `TALI_DEFAULT_CALLING_CODE` (default `234`, used for phones saved without a country code when the business has no country).
+
+Check it with a number that is in a profile (returns `"status":"ok"`) and one that is not (`"status":"unregistered"`):
 
 ```bash
-curl -s -X POST "https://<project-ref>.supabase.co/functions/v1/whatsapp-agent-api" -H "x-tali-agent-secret: <the secret>" -H "Content-Type: application/json" -d '{"action":"session","wa_id":"2348000000000"}'
+curl -s -X POST "https://mrdjlcvybphxeqmnbtpi.supabase.co/functions/v1/whatsapp-agent-api" -H "x-tali-agent-secret: <the secret>" -H "Content-Type: application/json" -d '{"action":"session","wa_id":"2348031234567"}'
 ```
 
-Supabase Auth must be allowed to send the sign-up invite email: check Authentication → Email templates → "Invite user", and add `https://app.tali.ng/auth/reset-password` to Authentication → URL configuration → Redirect URLs.
+### 2. Chat memory database user
 
-### 3. Chat memory database user (recommended)
-
-n8n needs a direct Postgres connection for conversation memory. Give it a role that can only touch that one table, in the SQL editor:
+n8n keeps conversation memory in `n8n_chat_histories`. Give it a login that can only touch that table (SQL editor):
 
 ```sql
 create role n8n_memory with login password '<strong password>';
@@ -99,36 +83,34 @@ grant usage on sequence public.n8n_chat_histories_id_seq to n8n_memory;
 create policy "n8n memory role" on public.n8n_chat_histories for all to n8n_memory using (true) with check (true);
 ```
 
-Connect through the Supabase pooler (Project Settings → Database → Connection string → Session pooler): host `aws-0-<region>.pooler.supabase.com`, port `5432`, user `n8n_memory.<project-ref>`, database `postgres`, SSL on.
+Connect through the session pooler (Project Settings → Database → Connect): host `aws-0-<region>.pooler.supabase.com`, port `5432`, user `n8n_memory.mrdjlcvybphxeqmnbtpi`, database `postgres`, SSL on.
 
-### 4. n8n
+### 3. n8n
 
-Needs a recent n8n (1.90 or later) with the AI Agent nodes.
+Use n8n 1.90 or later.
 
-1. **Import** `n8n/tali-whatsapp-agent.json` (Workflows → Import from file).
-2. Create these **credentials** and select them on the nodes marked with a warning:
-   - *WhatsApp OAuth API* (WhatsApp Trigger): Client ID = Meta App ID, Client Secret = App Secret.
-   - *WhatsApp API* (Typing indicator, Send text, Send document, Send error reply): Access Token = the permanent token, Business Account ID = WABA ID.
-   - *Header Auth* (Tali session and the 16 tool nodes): Name `x-tali-agent-secret`, Value = the secret from step 2.
-   - *Anthropic* (Claude): an Anthropic API key.
-   - *Postgres* (Chat memory): the pooler details from step 3.
-3. Open **Extract message** and set `API_URL` to `https://<project-ref>.supabase.co/functions/v1/whatsapp-agent-api` (and `APP_URL` if different).
-4. **Activate** the workflow. The WhatsApp Trigger registers its webhook with the Meta app for the `messages` field. A Meta app has one webhook URL, so if something else already uses it, the trigger takes it over.
+1. Import `n8n/tali-whatsapp-agent.json` (⋯ → Import from File).
+2. Create the credentials and select them on the nodes that show a warning:
+   - **WhatsApp OAuth API** (WhatsApp Trigger): Meta App ID and App Secret.
+   - **WhatsApp API** (Typing indicator, Send to WhatsApp): permanent System User access token and WhatsApp Business Account ID.
+   - **Header Auth** (Tali session and the 12 tool nodes): name `x-tali-agent-secret`, value = the secret from step 1.
+   - **Anthropic** (Claude): API key.
+   - **Postgres** (Chat memory): the `n8n_memory` login from step 2.
+3. The API address in **Extract message** is already set to the Tali project.
+4. Activate the workflow. The trigger registers the webhook with your Meta app (a Meta app has one webhook URL).
 
-### 5. Test
+### 4. Test
 
-Message the WhatsApp number and try, in order:
+With your own number saved in your Tali profile:
 
-- "Hi" → onboarding (sign up, or connect an existing account with the emailed code).
-- "Add rice 50kg, product, sells for 45000, cost 38000, 20 in stock" → confirm → appears in Inventory on the web app.
-- "Sold 2 rice to Musa, he paid 50000 by transfer" → summary → YES → part-paid sale, stock 18.
-- "Send Musa an invoice" → PDF arrives in the chat.
-- "Musa paid the balance" → payment recorded, then "send the receipt".
-- "Spent 15000 on fuel" → offers to add Fuel as an expense item, then records it.
-- "How did I do this week?" / "Who owes me?" / "What's running low?"
-- Send the same message quickly twice, or a voice note, to see the guards.
+1. Say **hi** → menu list.
+2. Menu → 💰 Record a sale → "2 rice to Musa, he paid 50000 transfer" → summary → ✅ Yes → check Transactions and stock in the web app.
+3. Tap **Send invoice** → PDF arrives.
+4. Menu → 💵 Record a payment → settle Musa's balance → check `payment_history`.
+5. Menu → 📊 Today's summary, 📈 Business report → This month, 👥 Who owes me.
+6. Send a voice note; message from a number not in any profile.
 
-To run the function's unit tests (dates, helpers, PDF rendering):
+Unit tests (dates, helpers, phone matching, PDF):
 
 ```bash
 cd supabase/functions/whatsapp-agent-api && deno test --allow-net --allow-env tests/
@@ -136,9 +118,10 @@ cd supabase/functions/whatsapp-agent-api && deno test --allow-net --allow-env te
 
 ## Things to know
 
-- **Model settings.** The Claude node uses `claude-opus-5-5`. This model rejects sampling settings, so leave *Temperature*, *Top P* and *Top K* unset in the node's options; if n8n still reports an error about temperature, update n8n. You can switch the model in the Claude node at any time.
-- **Execution data.** The workflow does not save data for successful runs, because messages contain customers' financial details. Turn it on in workflow settings while debugging.
-- **The 24-hour window.** The agent only replies to messages, so it always works inside WhatsApp's customer service window. Proactive messages (daily summaries, payment reminders to customers) would need approved message templates; that is a good next step.
-- **Sending receipts to customers.** The owner gets the PDF and forwards it. Sending it straight to the customer from the Tali number is a business-initiated message and needs a template too.
-- **Not handled yet:** voice notes and photos of receipts (the agent asks the user to type instead), multiple businesses per user (the oldest business is used, as in the web app), and editing a transaction (the agent can delete and re-record it).
-- **Schema assumptions.** The function was written against the columns the web app reads and writes (`businesses.preferred_currency`, `transactions.contact_id`, `amount_paid`, the generated `balance`, `inventory_items.type`, `selling_price`, `cost_price`, `quantity`). The repository's older migrations do not show all of them, so run the test list above against a copy or a quiet account first.
+- **Phone accuracy matters.** Whoever holds the WhatsApp number saved in a profile can use that account's books, so users should save their own number. One number in the database is currently on two profiles; it will get the "more than one account" message until one is removed.
+- **Sessions.** The gateway signs in as the user without sending an email (a one-time magic link token used server-side), then keeps the session in `whatsapp_sessions` and refreshes it. This shows up as a sign-in in Supabase Auth logs. If a user has an unused password-reset or magic link email at that moment, it may stop working; they can request a new one.
+- **Stock.** The database trigger reduces stock for products sold, matching items by name, and never below zero. Expenses do not add stock (same as the web app); use "add stock" for purchases. Deleting a sale from WhatsApp puts its stock back.
+- **Low stock** is 5 or fewer for item lists and 3 or fewer in reports (the dashboard's rule).
+- **Model.** The Claude node uses `claude-opus-5-5`; leave Temperature, Top P and Top K unset.
+- **Execution data** is not saved for successful runs because messages contain financial details; turn it on while debugging.
+- **Not yet supported:** voice notes, photos of receipts, sending documents straight to customers, and scheduled summaries (the last two need approved WhatsApp templates).

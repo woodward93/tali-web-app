@@ -77,3 +77,21 @@ Deno.test('receipt PDF renders', async () => {
   const outDir = Deno.env.get('PDF_OUT');
   if (outDir) await Deno.writeFile(`${outDir}/sample-invoice.pdf`, bytes);
 });
+
+import { phoneMatches } from '../lib/identity.ts';
+
+Deno.test('WhatsApp number matches the ways phones are saved in user_profiles', () => {
+  const wa = '2348031234567';
+  assert(phoneMatches(wa, '08031234567', 'NG', '234')); // local with trunk 0
+  assert(phoneMatches(wa, '8031234567', 'NG', '234')); // local without 0
+  assert(phoneMatches(wa, '0803 123 4567', 'NG', '234')); // spaces
+  assert(phoneMatches(wa, '+2348031234567', 'NG', '234')); // international
+  assert(phoneMatches(wa, '2348031234567', null, '234')); // international, no +
+  assert(phoneMatches(wa, '08031234567', 'Nigeria', '234')); // country stored as a name
+  assert(phoneMatches(wa, '08031234567', null, '234')); // no business yet: default code
+  assert(!phoneMatches(wa, '08031234568', 'NG', '234')); // different number
+  assert(!phoneMatches(wa, '08031234567', 'GH', '234')); // same digits, Ghana
+  assert(!phoneMatches(wa, '+448031234567', 'NG', '234')); // UK number
+  assert(!phoneMatches(wa, '', 'NG', '234'));
+  assert(phoneMatches('255712345678', '0712345678', 'TZ', '234')); // Tanzania
+});

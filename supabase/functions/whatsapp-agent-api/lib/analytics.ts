@@ -5,7 +5,7 @@ import { fromDbError, oneOf, round2, str } from './util.ts';
 import type { LinkedCtx } from './context.ts';
 import { dayBounds, PERIODS, previousRange, type Range, resolveRange } from './dates.ts';
 import type { TxRow } from './transactions.ts';
-import { LOW_STOCK_AT } from './inventory.ts';
+import { callTaliFunction } from './edge.ts';
 
 const PAGE = 1000;
 const MAX_ROWS = 20000;
@@ -38,9 +38,7 @@ function top<T>(m: Map<string, T>, by: (v: T) => number, n = 5) {
   return [...m.entries()].sort((a, b) => by(b[1]) - by(a[1])).slice(0, n);
 }
 
-export async function analytics(ctx: LinkedCtx, params: Record<string, unknown>) {
-  const period = oneOf(params.period, 'period', PERIODS, 'this_month');
-  const range = resolveRange(period, ctx.tz, new Date(), str(params.from, 'from'), str(params.to, 'to'));
+async function localReport(ctx: LinkedCtx, period: (typeof PERIODS)[number], range: Range) {
 
   const rows = await fetchRange(ctx, range, '*, contact:contacts(name)');
   const sales = rows.filter((r) => r.type === 'sale');
@@ -110,35 +108,6 @@ export async function analytics(ctx: LinkedCtx, params: Record<string, unknown>)
     };
   }
 
-  // Money owed to / by the business, regardless of period
-  const { data: owing, error: owingErr } = await ctx.db
-    .from('transactions')
-    .select('type, total, amount_paid, contact:contacts(name)')
-    .eq('business_id', ctx.business.id)
-    .neq('payment_status', 'paid')
-    .limit(5000);
-  if (owingErr) throw fromDbError(owingErr, 'load outstanding balances');
-  const debtors = new Map<string, number>();
-  let receivable = 0;
-  let payable = 0;
-  for (const t of (owing ?? []) as unknown as TxRow[]) {
-    const bal = Math.max(Number(t.total) - Number(t.amount_paid ?? 0), 0);
-    if (t.type === 'sale') {
-      receivable += bal;
-      const n = t.contact?.name ?? 'Unknown';
-      debtors.set(n, (debtors.get(n) ?? 0) + bal);
-    } else payable += bal;
-  }
-
-  const { data: low } = await ctx.db
-    .from('inventory_items')
-    .select('name, quantity')
-    .eq('business_id', ctx.business.id)
-    .eq('type', 'product')
-    .lte('quantity', LOW_STOCK_AT)
-    .order('quantity', { ascending: true })
-    .limit(10);
-
   return {
     period: range.label,
     from: dayBounds(range, ctx.tz).fromDay.slice(0, 10),
@@ -167,12 +136,70 @@ export async function analytics(ctx: LinkedCtx, params: Record<string, unknown>)
     })),
     top_expenses: top(expenseByItem, (v) => v).map(([name, v]) => ({ name, amount: round2(v) })),
     sales_by_payment_method: Object.fromEntries([...byMethod.entries()].map(([k, v]) => [k, round2(v)])),
-    outstanding_all_time: {
-      customers_owe_you: round2(receivable),
-      you_owe_suppliers: round2(payable),
-      top_debtors: top(debtors, (v) => v).map(([name, v]) => ({ name, balance: round2(v) })),
-    },
-    low_stock: (low ?? []).map((l: { name: string; quantity: number | null }) => ({ name: l.name, quantity: l.quantity ?? 0 })),
     rows_truncated: rows.length >= MAX_ROWS,
+  };
+}
+
+// Ranges Tali's get-analytics-data function supports.
+const EDGE_RANGES: Partial<Record<(typeof PERIODS)[number], string>> = {
+  last_30_days: '1M',
+  last_3_months: '3M',
+  last_6_months: '6M',
+  this_year: 'YTD',
+  all_time: 'ALL',
+};
+
+interface EdgeAnalytics {
+  metrics: { totalRevenue: number; totalExpenses: number; totalProfit: number; totalOrders: number; averageOrderValue: number; salesGrowth: number; profitMargin: number };
+  topProducts: Array<{ name: string; quantity: number; revenue: number }>;
+  topCustomers: Array<{ name: string; transactions: number; revenue: number }>;
+  topExpenses: Array<{ name: string; amount: number }>;
+  topSuppliers: Array<{ name: string; amount: number }>;
+  salesByDay: Array<{ day: string; sales: number }>;
+}
+
+interface DashboardMetrics {
+  metrics: { totalCustomerDebt: number; totalSupplierDebt: number; totalProducts: number };
+  lowStockProducts: Array<{ name: string; quantity: number | null }>;
+  topDebtors: Array<{ contact_name: string; total_owed: number }>;
+}
+
+export async function analytics(ctx: LinkedCtx, params: Record<string, unknown>) {
+  const period = oneOf(params.period, 'period', PERIODS, 'this_month');
+  const range = resolveRange(period, ctx.tz, new Date(), str(params.from, 'from'), str(params.to, 'to'));
+  const edgeRange = EDGE_RANGES[period];
+
+  const [report, dashboard] = await Promise.all([
+    edgeRange
+      ? callTaliFunction<EdgeAnalytics>(ctx, 'get-analytics-data', { business_id: ctx.business.id, date_range: edgeRange }, 'load the report').then(
+        (a) => ({
+          period: range.label,
+          currency: ctx.currency,
+          sales_total: round2(a.metrics.totalRevenue),
+          sales_count: a.metrics.totalOrders,
+          average_sale: round2(a.metrics.averageOrderValue),
+          expenses_total: round2(a.metrics.totalExpenses),
+          net_profit: round2(a.metrics.totalProfit),
+          profit_margin_pct: round2(a.metrics.profitMargin),
+          sales_growth_pct_second_half_vs_first_half: round2(a.metrics.salesGrowth),
+          top_products: a.topProducts.map((p) => ({ name: p.name, quantity: p.quantity, revenue: round2(p.revenue) })),
+          top_customers: a.topCustomers.map((c) => ({ name: c.name, orders: c.transactions, revenue: round2(c.revenue) })),
+          top_expenses: a.topExpenses.map((e) => ({ name: e.name, amount: round2(e.amount) })),
+          top_suppliers: a.topSuppliers.map((e) => ({ name: e.name, amount: round2(e.amount) })),
+          best_sales_day_of_week: a.salesByDay[0] ?? null,
+        }),
+      )
+      : localReport(ctx, period, range),
+    callTaliFunction<DashboardMetrics>(ctx, 'get-dashboard-metrics', { business_id: ctx.business.id, date_range: '1M' }, 'load balances'),
+  ]);
+
+  return {
+    ...report,
+    outstanding_all_time: {
+      customers_owe_you: round2(dashboard.metrics.totalCustomerDebt),
+      you_owe_suppliers: round2(dashboard.metrics.totalSupplierDebt),
+      top_debtors: dashboard.topDebtors.map((d) => ({ name: d.contact_name, balance: round2(d.total_owed) })),
+    },
+    low_stock: dashboard.lowStockProducts.map((l) => ({ name: l.name, quantity: l.quantity ?? 0 })),
   };
 }
