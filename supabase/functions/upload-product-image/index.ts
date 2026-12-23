@@ -99,7 +99,31 @@ Deno.serve(async (req: Request) => {
       return json(413, { error: "Image is too large (max 15MB)" });
     }
 
-    const fileName = `${shopId}/${Date.now()}-${Math.random()
+    // The upload below uses the service role, so ownership must be checked here.
+    const { data: shop, error: shopError } = await supabase
+      .from("shops")
+      .select("id, business_id")
+      .eq("id", shopId)
+      .maybeSingle();
+    if (shopError) return json(400, { error: shopError.message });
+    if (!shop) return json(404, { error: "Shop not found" });
+    if (!shop.business_id) {
+      return json(400, { error: "Shop is not linked to a business" });
+    }
+
+    const { data: business, error: businessError } = await supabase
+      .from("businesses")
+      .select("user_id")
+      .eq("id", shop.business_id)
+      .maybeSingle();
+    if (businessError) return json(400, { error: businessError.message });
+    if (!business || business.user_id !== user.id) {
+      return json(403, {
+        error: "You don't have permission to change this shop",
+      });
+    }
+
+    const fileName = `${shop.id}/${Date.now()}-${Math.random()
       .toString(36)
       .slice(2, 10)}.${ext}`;
 
