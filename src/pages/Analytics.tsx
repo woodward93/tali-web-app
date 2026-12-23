@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Tab,
   TabList,
@@ -7,8 +7,9 @@ import {
   TabPanels,
   DonutChart,
 } from '@tremor/react';
-import { Coins, ShoppingBag, Users, Wallet } from '../components/ui/icons';
+import { AlertTriangle, Coins, ShoppingBag, Users, Wallet } from '../components/ui/icons';
 import {
+  Button,
   Card,
   CardHeader,
   EmptyState,
@@ -18,10 +19,13 @@ import {
   SegmentedControl,
   StatCard,
 } from '../components/ui';
-import { format, subMonths, startOfYear, isAfter } from 'date-fns';
+import { format } from 'date-fns';
 import { toast } from 'sonner';
-import { supabase } from '../lib/supabase';
+import { loadBusinessProfile } from '../lib/supabase';
+import { getAnalyticsData } from '../lib/metrics';
+import type { AnalyticsData, DateRange } from '../lib/metrics';
 import { useAuth } from '../hooks/useAuth';
+import { useRangeData } from '../hooks/useRangeData';
 import { formatCompact, formatCurrency, formatMoney } from '../lib/format';
 import {
   Area,
@@ -34,69 +38,22 @@ import {
 } from 'recharts';
 import { CHART_COLORS, ChartTooltip, chartAxis } from '../components/ui/ChartTooltip';
 import { AIInsights } from '../components/AIInsights';
-import type { Transaction } from '../types';
-
-type DateRange = '1M' | '3M' | '6M' | 'YTD' | 'ALL';
 
 interface BusinessProfile {
+  id: string;
   preferred_currency: string;
 }
 
-interface ChartData {
-  date: string;
-  sales: number;
-  expenses: number;
-  profit: number;
-}
-
-interface ProductPerformance {
-  name: string;
-  quantity: number;
-  revenue: number;
-}
-
-interface CustomerPerformance {
-  name: string;
-  transactions: number;
-  revenue: number;
-}
-
-interface CategoryPerformance {
-  name: string;
-  sales: number;
-  revenue: number;
-}
-
-interface TimeBreakdown {
-  time: string;
-  sales: number;
-  count: number;
-}
-
-interface ExpenseBreakdown {
-  name: string;
-  amount: number;
-}
-
-interface DayBreakdown {
-  day: string;
-  sales: number;
-}
-
-export function Analytics() {
-  const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [dateRange, setDateRange] = useState<DateRange>('3M');
-  const [businessProfile, setBusinessProfile] = useState<BusinessProfile | null>(null);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [chartData, setChartData] = useState<ChartData[]>([]);
-  const [topProducts, setTopProducts] = useState<ProductPerformance[]>([]);
-  const [topCustomers, setTopCustomers] = useState<CustomerPerformance[]>([]);
-  const [topExpenses, setTopExpenses] = useState<ExpenseBreakdown[]>([]);
-  const [topSuppliers, setTopSuppliers] = useState<ExpenseBreakdown[]>([]);
-  const [bestSalesTimes, setbestSalesTimes] = useState<TimeBreakdown[]>([]);
-  const [salesByDay, setSalesByDay] = useState<DayBreakdown[]>([]);
-  const [metrics, setMetrics] = useState({
+const EMPTY_ANALYTICS: AnalyticsData = {
+  chartData: [],
+  topProducts: [],
+  topCustomers: [],
+  topExpenses: [],
+  topSuppliers: [],
+  bestSalesTimes: [],
+  salesByDay: [],
+  paymentTransactions: [],
+  metrics: {
     averageOrderValue: 0,
     repeatCustomerRate: 0,
     salesGrowth: 0,
@@ -104,282 +61,67 @@ export function Analytics() {
     totalRevenue: 0,
     totalExpenses: 0,
     totalProfit: 0,
-    totalOrders: 0
-  });
+    totalOrders: 0,
+  },
+};
 
+export function Analytics() {
+  const { user } = useAuth();
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [dateRange, setDateRange] = useState<DateRange>('3M');
+  const [businessProfile, setBusinessProfile] = useState<BusinessProfile | null>(null);
+  const {
+    data,
+    loading: refreshing,
+    error,
+    retry,
+  } = useRangeData(getAnalyticsData, businessProfile?.id, dateRange);
+  const {
+    chartData,
+    topProducts,
+    topCustomers,
+    topExpenses,
+    topSuppliers,
+    bestSalesTimes,
+    salesByDay,
+    paymentTransactions,
+    metrics,
+  } = data ?? EMPTY_ANALYTICS;
+
+  // Keyed on the id: auth events replace the user object without changing the user
+  const userId = user?.id;
   useEffect(() => {
-    if (user) {
-      loadBusinessProfile();
-    }
-  }, [user]);
-
-  useEffect(() => {
-    if (transactions.length > 0) {
-      processData();
-    }
-  }, [transactions, dateRange]);
-
-  const loadBusinessProfile = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('businesses')
-        .select('id, preferred_currency')
-        .eq('user_id', user?.id)
-        .single();
-
-      if (error) throw error;
-      setBusinessProfile(data);
-      
-      if (data) {
-        await loadTransactions(data.id);
-      }
-    } catch (err) {
-      console.error('Error loading business profile:', err);
-      toast.error('Failed to load business profile');
-    }
-  };
-
-  const loadTransactions = async (businessId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('transactions')
-        .select(`
-          *,
-          contact:contacts(name)
-        `)
-        .eq('business_id', businessId)
-        .order('date', { ascending: true });
-
-      if (error) throw error;
-      setTransactions(data || []);
-    } catch (err) {
-      console.error('Error loading transactions:', err);
-      toast.error('Failed to load transactions');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const getDateRangeStart = () => {
-    const now = new Date();
-    switch (dateRange) {
-      case '1M':
-        return subMonths(now, 1);
-      case '3M':
-        return subMonths(now, 3);
-      case '6M':
-        return subMonths(now, 6);
-      case 'YTD':
-        return startOfYear(now);
-      case 'ALL':
-        return new Date(0);
-      default:
-        return subMonths(now, 3);
-    }
-  };
-
-  const processData = () => {
-    const rangeStart = getDateRangeStart();
-    const filteredTransactions = transactions.filter(t => 
-      isAfter(new Date(t.date), rangeStart)
-    );
-
-    // Process transactions by date
-    const dataByDate = new Map<string, ChartData>();
-    filteredTransactions.forEach(transaction => {
-      const date = format(new Date(transaction.date), 'yyyy-MM-dd');
-      const existing = dataByDate.get(date) || { 
-        date, 
-        sales: 0, 
-        expenses: 0,
-        profit: 0
-      };
-
-      if (transaction.type === 'sale') {
-        existing.sales += transaction.total;
-      } else {
-        existing.expenses += transaction.total;
-      }
-      existing.profit = existing.sales - existing.expenses;
-      dataByDate.set(date, existing);
-    });
-
-    setChartData(Array.from(dataByDate.values()).sort((a, b) => a.date.localeCompare(b.date)));
-
-    // Calculate top products
-    const productPerformance = new Map<string, ProductPerformance>();
-    filteredTransactions
-      .filter(t => t.type === 'sale')
-      .forEach(transaction => {
-        transaction.items.forEach(item => {
-          const existing = productPerformance.get(item.name) || {
-            name: item.name,
-            quantity: 0,
-            revenue: 0
-          };
-          existing.quantity += item.quantity_selected;
-          existing.revenue += item.subtotal;
-          productPerformance.set(item.name, existing);
-        });
-      });
-
-    setTopProducts(
-      Array.from(productPerformance.values())
-        .sort((a, b) => b.revenue - a.revenue)
-        .slice(0, 5)
-    );
-
-    // Calculate top customers
-    const customerPerformance = new Map<string, CustomerPerformance>();
-    filteredTransactions
-      .filter(t => t.type === 'sale' && t.contact?.name)
-      .forEach(transaction => {
-        const customerName = transaction.contact!.name;
-        const existing = customerPerformance.get(customerName) || {
-          name: customerName,
-          transactions: 0,
-          revenue: 0
-        };
-        existing.transactions += 1;
-        existing.revenue += transaction.total;
-        customerPerformance.set(customerName, existing);
-      });
-
-    setTopCustomers(
-      Array.from(customerPerformance.values())
-        .sort((a, b) => b.revenue - a.revenue)
-        .slice(0, 5)
-    );
-
-    // Calculate top expenses by category
-    const expensesByCategory = new Map<string, number>();
-    filteredTransactions
-      .filter(t => t.type === 'expense')
-      .forEach(transaction => {
-        transaction.items.forEach(item => {
-          const currentAmount = expensesByCategory.get(item.name) || 0;
-          expensesByCategory.set(item.name, currentAmount + item.subtotal);
-        });
-      });
-
-    setTopExpenses(
-      Array.from(expensesByCategory.entries())
-        .map(([name, amount]) => ({ name, amount }))
-        .sort((a, b) => b.amount - a.amount)
-        .slice(0, 5)
-    );
-
-    // Calculate top suppliers
-    const supplierExpenses = new Map<string, number>();
-    filteredTransactions
-      .filter(t => t.type === 'expense' && t.contact?.name)
-      .forEach(transaction => {
-        const supplierName = transaction.contact!.name;
-        const currentAmount = supplierExpenses.get(supplierName) || 0;
-        supplierExpenses.set(supplierName, currentAmount + transaction.total);
-      });
-
-    setTopSuppliers(
-      Array.from(supplierExpenses.entries())
-        .map(([name, amount]) => ({ name, amount }))
-        .sort((a, b) => b.amount - a.amount)
-        .slice(0, 5)
-    );
-
-    // Calculate best sales times
-    const salesByHour = new Map<string, number>();
-    const salesCountByHour = new Map<string, number>();
-    filteredTransactions
-      .filter(t => t.type === 'sale')
-      .forEach(transaction => {
-        const hour = new Date(transaction.date).getHours();
-        const timeSlot = `${hour.toString().padStart(2, '0')}:00`;
-        const currentAmount = salesByHour.get(timeSlot) || 0;
-        const currentCount = salesCountByHour.get(timeSlot) || 0;
-        salesByHour.set(timeSlot, currentAmount + transaction.total);
-        salesCountByHour.set(timeSlot, currentCount + 1);
-      });
-
-    setbestSalesTimes(
-      Array.from(salesByHour.entries())
-        .map(([time, sales]) => ({ 
-          time, 
-          sales,
-          count: salesCountByHour.get(time) || 0
-        }))
-        .sort((a, b) => b.sales - a.sales)
-    );
-
-    // Calculate sales by day of week
-    const salesByDay = new Map<string, number>();
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    filteredTransactions
-      .filter(t => t.type === 'sale')
-      .forEach(transaction => {
-        const day = days[new Date(transaction.date).getDay()];
-        const currentAmount = salesByDay.get(day) || 0;
-        salesByDay.set(day, currentAmount + transaction.total);
-      });
-
-    setSalesByDay(
-      Array.from(salesByDay.entries())
-        .map(([day, sales]) => ({ day, sales }))
-        .sort((a, b) => b.sales - a.sales)
-    );
-
-    // Calculate metrics
-    const sales = filteredTransactions.filter(t => t.type === 'sale');
-    const totalSales = sales.reduce((sum, t) => sum + t.total, 0);
-    const totalExpenses = filteredTransactions
-      .filter(t => t.type === 'expense')
-      .reduce((sum, t) => sum + t.total, 0);
-
-    // Average order value
-    const averageOrderValue = sales.length > 0 ? totalSales / sales.length : 0;
-
-    // Repeat customer rate
-    const uniqueCustomers = new Set(sales.map(t => t.contact_id)).size;
-    const repeatCustomers = uniqueCustomers > 0 
-      ? uniqueCustomers / sales.length 
-      : 0;
-
-    // Sales growth (comparing with previous period)
-    const midPoint = new Date((new Date().getTime() + rangeStart.getTime()) / 2);
-    const recentSales = sales
-      .filter(t => isAfter(new Date(t.date), midPoint))
-      .reduce((sum, t) => sum + t.total, 0);
-    const previousSales = sales
-      .filter(t => !isAfter(new Date(t.date), midPoint))
-      .reduce((sum, t) => sum + t.total, 0);
-    const salesGrowth = previousSales > 0 
-      ? ((recentSales - previousSales) / previousSales) * 100 
-      : 0;
-
-    // Profit margin
-    const profitMargin = totalSales > 0 
-      ? ((totalSales - totalExpenses) / totalSales) * 100 
-      : 0;
-
-    setMetrics({
-      averageOrderValue,
-      repeatCustomerRate: repeatCustomers * 100,
-      salesGrowth,
-      profitMargin,
-      totalRevenue: totalSales,
-      totalExpenses,
-      totalProfit: totalSales - totalExpenses,
-      totalOrders: sales.length
-    });
-  };
+    if (!userId) return;
+    loadBusinessProfile()
+      .then(setBusinessProfile)
+      .catch((err) => {
+        console.error('Error loading business profile:', err);
+        toast.error('Failed to load business profile');
+      })
+      .finally(() => setProfileLoading(false));
+  }, [userId]);
 
   const cur = businessProfile?.preferred_currency;
   const money = (v: number) => formatMoney(v, cur);
 
-  if (loading) {
+  if (profileLoading || (businessProfile && !data && !error)) {
     return <PageLoader label="Crunching your numbers…" />;
   }
 
-  const paymentMethodData = transactions
+  if (error) {
+    return (
+      <Card>
+        <EmptyState
+          icon={AlertTriangle}
+          title="Couldn't load your analytics"
+          description="Check your connection and try again."
+          action={<Button onClick={retry}>Try again</Button>}
+        />
+      </Card>
+    );
+  }
+
+  const paymentMethodData = paymentTransactions
     .filter(t => t.type === 'sale')
     .reduce((acc, t) => {
       const label = (t.payment_method || 'other').replace(/_/g, ' ');
@@ -396,7 +138,7 @@ export function Analytics() {
     data,
     keys,
   }: {
-    data: ChartData[];
+    data: AnalyticsData['chartData'];
     keys: { key: string; name: string; color: string }[];
   }) => (
     <div className="-ml-2 mt-6 h-64 sm:h-80">
@@ -474,7 +216,7 @@ export function Analytics() {
         actions={
           <>
             <AIInsights
-              metrics={metrics}
+              metrics={{ ...metrics, totalSales: metrics.totalRevenue }}
               topProducts={topProducts}
               topCustomers={topCustomers}
             />
@@ -494,7 +236,10 @@ export function Analytics() {
       />
 
       {/* Key Metrics */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div
+        aria-busy={refreshing}
+        className={`grid grid-cols-2 gap-3 transition-opacity sm:gap-4 xl:grid-cols-4 ${refreshing ? 'opacity-60' : ''}`}
+      >
         <StatCard
           icon={Coins}
           tone="primary"
@@ -524,7 +269,9 @@ export function Analytics() {
       </div>
 
       {/* Charts */}
-      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+      <div
+        className={`grid grid-cols-1 gap-4 transition-opacity sm:gap-6 lg:grid-cols-2 ${refreshing ? 'opacity-60' : ''}`}
+      >
         <Card className="lg:col-span-2">
           <TabGroup>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
