@@ -19,7 +19,7 @@ import {
   SegmentedControl,
   StatCard,
 } from '../components/ui';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { toast } from 'sonner';
 import { loadBusinessProfile } from '../lib/supabase';
 import { getAnalyticsData } from '../lib/metrics';
@@ -153,7 +153,7 @@ export function Analytics() {
             ))}
           </defs>
           <CartesianGrid vertical={false} stroke={CHART_COLORS.grid} strokeDasharray="4 4" />
-          <XAxis dataKey="date" {...chartAxis} dy={8} minTickGap={24} tickFormatter={(d: string) => format(new Date(d), 'MMM d')} />
+          <XAxis dataKey="date" {...chartAxis} dy={8} minTickGap={24} tickFormatter={(d: string) => format(parseISO(d), 'MMM d')} />
           <YAxis {...chartAxis} width={48} tickFormatter={formatCompact} />
           <Tooltip content={<ChartTooltip currency={cur} />} cursor={{ stroke: '#E5E7EB' }} />
           {keys.map(k => (
@@ -264,7 +264,7 @@ export function Analytics() {
           icon={Users}
           label="Customer retention"
           value={`${metrics.repeatCustomerRate.toFixed(1)}%`}
-          hint="Repeat customer rate"
+          hint="Bought more than once"
         />
       </div>
 
@@ -305,7 +305,11 @@ export function Analytics() {
         <Card>
           <CardHeader title="Best sales times" description="Your busiest hours" />
           {bestSalesTimes.length === 0 ? (
-            <EmptyState className="py-10" title="No sales in this period" />
+            <EmptyState
+              className="py-10"
+              title="No sale times to show"
+              description="Only sales recorded with a time of day are counted here."
+            />
           ) : (
             <ul className="mt-4 divide-y divide-gray-100">
               {bestSalesTimes.slice(0, 5).map((timeSlot, index) => (

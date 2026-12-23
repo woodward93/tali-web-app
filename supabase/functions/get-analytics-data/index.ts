@@ -6,6 +6,37 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Info, Apikey',
 };
 
+// Returns the calendar day, weekday and hour of a transaction in `timeZone`.
+// Transactions entered with only a date are stored at exactly midnight UTC:
+// they keep that calendar day in every timezone and have no hour.
+function createDateParts(timeZone: string) {
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    weekday: 'long',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  });
+  return (value: string) => {
+    const instant = new Date(value);
+    if (instant.getTime() % 86_400_000 === 0) {
+      return {
+        date: instant.toISOString().substring(0, 10),
+        weekday: instant.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }),
+        hour: null,
+      };
+    }
+    const parts = Object.fromEntries(formatter.formatToParts(instant).map((p) => [p.type, p.value]));
+    return {
+      date: `${parts.year}-${parts.month}-${parts.day}`,
+      weekday: parts.weekday,
+      hour: parts.hour,
+    };
+  };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 200, headers: corsHeaders });
@@ -33,9 +64,19 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const { business_id, date_range } = await req.json();
+    const { business_id, date_range, timezone } = await req.json();
     if (!business_id) {
       return new Response(JSON.stringify({ error: 'Missing business_id' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Optional IANA timezone, e.g. "Africa/Lagos"
+    let getDateParts: ReturnType<typeof createDateParts>;
+    try {
+      getDateParts = createDateParts(timezone || 'UTC');
+    } catch {
+      return new Response(JSON.stringify({ error: 'Invalid timezone' }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
@@ -79,19 +120,18 @@ Deno.serve(async (req: Request) => {
     if (txError) throw txError;
 
     const allTx = transactions || [];
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
     // Chart data by date
     const dataByDate = new Map<string, { date: string; sales: number; expenses: number; profit: number }>();
     allTx.forEach((t: any) => {
-      const date = t.date.substring(0, 10);
+      const { date } = getDateParts(t.date);
       const existing = dataByDate.get(date) || { date, sales: 0, expenses: 0, profit: 0 };
       if (t.type === 'sale') existing.sales += t.total;
       else existing.expenses += t.total;
       existing.profit = existing.sales - existing.expenses;
       dataByDate.set(date, existing);
     });
-    const chartData = Array.from(dataByDate.values());
+    const chartData = Array.from(dataByDate.values()).sort((a, b) => a.date.localeCompare(b.date));
 
     // Top products
     const productMap = new Map<string, { name: string; quantity: number; revenue: number }>();
@@ -136,12 +176,13 @@ Deno.serve(async (req: Request) => {
       .map(([name, amount]) => ({ name, amount }))
       .sort((a, b) => b.amount - a.amount).slice(0, 5);
 
-    // Sales by hour
+    // Sales by hour (only sales recorded with a time)
     const hourSalesMap = new Map<string, number>();
     const hourCountMap = new Map<string, number>();
     allTx.filter((t: any) => t.type === 'sale').forEach((t: any) => {
-      const hour = new Date(t.date).getHours();
-      const slot = `${hour.toString().padStart(2, '0')}:00`;
+      const { hour } = getDateParts(t.date);
+      if (hour === null) return;
+      const slot = `${hour}:00`;
       hourSalesMap.set(slot, (hourSalesMap.get(slot) || 0) + t.total);
       hourCountMap.set(slot, (hourCountMap.get(slot) || 0) + 1);
     });
@@ -152,7 +193,7 @@ Deno.serve(async (req: Request) => {
     // Sales by day of week
     const dayMap = new Map<string, number>();
     allTx.filter((t: any) => t.type === 'sale').forEach((t: any) => {
-      const day = days[new Date(t.date).getDay()];
+      const day = getDateParts(t.date).weekday;
       dayMap.set(day, (dayMap.get(day) || 0) + t.total);
     });
     const salesByDay = Array.from(dayMap.entries())
@@ -176,8 +217,14 @@ Deno.serve(async (req: Request) => {
     const totalSales = saleTxs.reduce((s: number, t: any) => s + t.total, 0);
     const totalExpensesVal = allTx.filter((t: any) => t.type === 'expense').reduce((s: number, t: any) => s + t.total, 0);
     const averageOrderValue = saleTxs.length > 0 ? totalSales / saleTxs.length : 0;
-    const uniqueCustomers = new Set(saleTxs.map((t: any) => t.contact_id)).size;
-    const repeatCustomerRate = uniqueCustomers > 0 ? (uniqueCustomers / saleTxs.length) * 100 : 0;
+
+    // Share of identified customers with more than one sale in the range
+    const salesPerCustomer = new Map<string, number>();
+    saleTxs.forEach((t: any) => {
+      if (t.contact_id) salesPerCustomer.set(t.contact_id, (salesPerCustomer.get(t.contact_id) || 0) + 1);
+    });
+    const repeatCustomers = Array.from(salesPerCustomer.values()).filter((count) => count > 1).length;
+    const repeatCustomerRate = salesPerCustomer.size > 0 ? (repeatCustomers / salesPerCustomer.size) * 100 : 0;
 
     const recentSales = saleTxs.filter((t: any) => t.date >= midPointStr).reduce((s: number, t: any) => s + t.total, 0);
     const previousSales = saleTxs.filter((t: any) => t.date < midPointStr).reduce((s: number, t: any) => s + t.total, 0);
