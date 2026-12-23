@@ -14,19 +14,22 @@ import {
   format,
   subMonths,
   startOfYear,
-  isAfter,
   startOfMonth,
   differenceInCalendarMonths,
   addMonths,
 } from 'date-fns';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
+import { getDashboardMetrics } from '../lib/metrics';
+import type { DashboardData, DateRange } from '../lib/metrics';
 import { useAuth } from '../hooks/useAuth';
+import { useRangeData } from '../hooks/useRangeData';
 import { formatCompact, formatCurrency, formatMoney } from '../lib/format';
 import type { Transaction } from '../types';
 import {
   Avatar,
   Badge,
+  Button,
   ButtonLink,
   Card,
   Money,
@@ -55,28 +58,31 @@ import {
 import type { IconComponent } from '../components/ui/icons';
 import { ChartTooltip } from '../components/ui/ChartTooltip';
 
-type DateRange = '1M' | '3M' | '6M' | 'YTD' | 'ALL';
-
 interface BusinessProfile {
   id: string;
   name?: string | null;
   preferred_currency: string;
 }
 
-interface LowStockProduct {
-  id: string;
-  name: string;
-  quantity: number;
-  sku: string | null;
-}
+type DashboardTransaction = Pick<
+  Transaction,
+  'id' | 'type' | 'total' | 'date' | 'payment_status'
+> & { contact?: { name: string } | null };
 
-interface CustomerDebt {
-  contact_id: string;
-  contact_name: string;
-  total_owed: number;
-}
-
-type DashboardTransaction = Transaction & { contact?: { name: string } | null };
+const EMPTY_DASHBOARD: DashboardData = {
+  metrics: {
+    totalSales: 0,
+    totalExpenses: 0,
+    totalProducts: 0,
+    totalCustomerDebt: 0,
+    totalSupplierDebt: 0,
+    salesGrowth: 0,
+    profitMargin: 0,
+    totalOrders: 0,
+  },
+  lowStockProducts: [],
+  topDebtors: [],
+};
 
 const RANGE_OPTIONS: { value: DateRange; label: string }[] = [
   { value: '1M', label: '1M' },
@@ -103,36 +109,33 @@ function greeting() {
 
 export function Dashboard() {
   const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
+  const [profileLoading, setProfileLoading] = useState(true);
   const [dateRange, setDateRange] = useState<DateRange>('3M');
   const [businessProfile, setBusinessProfile] = useState<BusinessProfile | null>(null);
   const [transactions, setTransactions] = useState<DashboardTransaction[]>([]);
-  const [lowStockProducts, setLowStockProducts] = useState<LowStockProduct[]>([]);
-  const [topDebtors, setTopDebtors] = useState<CustomerDebt[]>([]);
-  const [metrics, setMetrics] = useState({
-    totalSales: 0,
-    totalExpenses: 0,
-    totalProducts: 0,
-    totalCustomerDebt: 0,
-    totalSupplierDebt: 0,
-    salesGrowth: 0,
-    profitMargin: 0,
-    totalOrders: 0,
-  });
+  const [transactionsLoading, setTransactionsLoading] = useState(true);
+  const {
+    data,
+    loading: metricsLoading,
+    error: metricsError,
+    retry,
+  } = useRangeData(getDashboardMetrics, businessProfile?.id, dateRange);
+  const { metrics, lowStockProducts, topDebtors } = data ?? EMPTY_DASHBOARD;
 
+  // Keyed on ids: auth events replace the user object without changing the user
   useEffect(() => {
     if (user) {
       loadBusinessProfile();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+  }, [user?.id]);
 
   useEffect(() => {
     if (businessProfile) {
-      Promise.all([loadTransactions(), loadInventoryMetrics(), loadDebtMetrics()]);
+      loadTransactions();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [businessProfile, dateRange]);
+  }, [businessProfile?.id]);
 
   const currency = businessProfile?.preferred_currency;
   const money = (v: number) => formatMoney(v, currency);
@@ -146,7 +149,6 @@ export function Dashboard() {
 
       if (businessError) throw businessError;
       if (!businesses || businesses.length === 0) {
-        setLoading(false);
         return;
       }
 
@@ -154,124 +156,29 @@ export function Dashboard() {
     } catch (err) {
       console.error('Error loading business profile:', err);
       toast.error('Failed to load business profile');
-      setLoading(false);
+    } finally {
+      setProfileLoading(false);
     }
   };
 
+  // get-dashboard-metrics doesn't return the cash flow series or recent
+  // transactions, so those two sections read the transactions table.
   const loadTransactions = async () => {
     try {
       const { data, error } = await supabase
         .from('transactions')
-        .select(
-          `
-          *,
-          contact:contacts(name)
-        `
-        )
+        .select('id, type, total, date, payment_status, contact:contacts(name)')
         .eq('business_id', businessProfile!.id)
         .order('date', { ascending: true });
 
       if (error) throw error;
-      setTransactions(data || []);
-      processTransactionData(data || []);
+      // supabase-js types a to-one relation as an array without generated DB types
+      setTransactions((data || []) as unknown as DashboardTransaction[]);
     } catch (err) {
       console.error('Error loading transactions:', err);
       toast.error('Failed to load transactions');
-    }
-  };
-
-  const loadInventoryMetrics = async () => {
-    try {
-      const { data: products, error: productsError } = await supabase
-        .from('inventory_items')
-        .select('id, name, quantity, sku', { count: 'exact' })
-        .eq('business_id', businessProfile!.id)
-        .eq('type', 'product');
-
-      if (productsError) throw productsError;
-
-      const lowStock = (products || []).filter((p) => p.quantity <= 3);
-      setLowStockProducts(lowStock);
-
-      setMetrics((prev) => ({
-        ...prev,
-        totalProducts: products?.length || 0,
-      }));
-    } catch (err) {
-      console.error('Error loading inventory metrics:', err);
-      toast.error('Failed to load inventory metrics');
-    }
-  };
-
-  const loadDebtMetrics = async () => {
-    try {
-      const { data: customerDebts, error: customerDebtsError } = await supabase
-        .from('transactions')
-        .select(
-          `
-          contact_id,
-          contact:contacts(name),
-          total,
-          amount_paid
-        `
-        )
-        .eq('business_id', businessProfile!.id)
-        .eq('type', 'sale')
-        .neq('payment_status', 'paid');
-
-      if (customerDebtsError) throw customerDebtsError;
-
-      const { data: supplierDebts, error: supplierDebtsError } = await supabase
-        .from('transactions')
-        .select(
-          `
-          contact_id,
-          contact:contacts(name),
-          total,
-          amount_paid
-        `
-        )
-        .eq('business_id', businessProfile!.id)
-        .eq('type', 'expense')
-        .neq('payment_status', 'paid');
-
-      if (supplierDebtsError) throw supplierDebtsError;
-
-      const totalCustomerDebt = (customerDebts || []).reduce(
-        (sum, t) => sum + (t.total - (t.amount_paid || 0)),
-        0
-      );
-
-      const totalSupplierDebt = (supplierDebts || []).reduce(
-        (sum, t) => sum + (t.total - (t.amount_paid || 0)),
-        0
-      );
-
-      const debtorMap = new Map<string, CustomerDebt>();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      customerDebts?.forEach((t: any) => {
-        const existing = debtorMap.get(t.contact_id) || {
-          contact_id: t.contact_id,
-          contact_name: t.contact?.name ?? 'Unknown',
-          total_owed: 0,
-        };
-        existing.total_owed += t.total - (t.amount_paid || 0);
-        debtorMap.set(t.contact_id, existing);
-      });
-
-      const topDebtors = Array.from(debtorMap.values())
-        .sort((a, b) => b.total_owed - a.total_owed)
-        .slice(0, 5);
-
-      setTopDebtors(topDebtors);
-      setMetrics((prev) => ({
-        ...prev,
-        totalCustomerDebt,
-        totalSupplierDebt,
-      }));
-    } catch (err) {
-      console.error('Error loading debt metrics:', err);
-      toast.error('Failed to load debt metrics');
+    } finally {
+      setTransactionsLoading(false);
     }
   };
 
@@ -291,39 +198,6 @@ export function Dashboard() {
       default:
         return subMonths(now, 3);
     }
-  };
-
-  const processTransactionData = (transactions: Transaction[]) => {
-    const rangeStart = getDateRangeStart();
-    const filteredTransactions = transactions.filter((t) => isAfter(new Date(t.date), rangeStart));
-
-    const sales = filteredTransactions.filter((t) => t.type === 'sale');
-    const expenses = filteredTransactions.filter((t) => t.type === 'expense');
-    const totalSales = sales.reduce((sum, t) => sum + t.total, 0);
-    const totalExpenses = expenses.reduce((sum, t) => sum + t.total, 0);
-
-    const midPoint = new Date((new Date().getTime() + rangeStart.getTime()) / 2);
-    const recentSales = sales
-      .filter((t) => isAfter(new Date(t.date), midPoint))
-      .reduce((sum, t) => sum + t.total, 0);
-    const previousSales = sales
-      .filter((t) => !isAfter(new Date(t.date), midPoint))
-      .reduce((sum, t) => sum + t.total, 0);
-    const salesGrowth =
-      previousSales > 0 ? ((recentSales - previousSales) / previousSales) * 100 : 0;
-
-    const profitMargin = totalSales > 0 ? ((totalSales - totalExpenses) / totalSales) * 100 : 0;
-
-    setMetrics((prev) => ({
-      ...prev,
-      totalSales,
-      totalExpenses,
-      salesGrowth,
-      profitMargin,
-      totalOrders: sales.length,
-    }));
-
-    setLoading(false);
   };
 
   /* ----------------------------- Derived data ----------------------------- */
@@ -369,8 +243,24 @@ export function Dashboard() {
 
   /* -------------------------------- Render -------------------------------- */
 
-  if (loading) {
+  if (
+    profileLoading ||
+    (businessProfile && (transactionsLoading || (!data && !metricsError)))
+  ) {
     return <DashboardSkeleton />;
+  }
+
+  if (metricsError) {
+    return (
+      <Card>
+        <EmptyState
+          icon={AlertTriangle}
+          title="Couldn't load your dashboard"
+          description="Check your connection and try again."
+          action={<Button onClick={retry}>Try again</Button>}
+        />
+      </Card>
+    );
   }
 
   const businessName = businessProfile?.name;
@@ -398,7 +288,10 @@ export function Dashboard() {
       </div>
 
       {/* KPI cards */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div
+        aria-busy={metricsLoading}
+        className={`grid grid-cols-2 gap-3 transition-opacity sm:gap-4 xl:grid-cols-4 ${metricsLoading ? 'opacity-60' : ''}`}
+      >
         <StatCard
           icon={Coins}
           tone="primary"
@@ -458,7 +351,9 @@ export function Dashboard() {
                 </div>
               }
             />
-            <div className="mt-5 grid gap-2 rounded-xl border border-gray-100 bg-gray-50/60 p-3 sm:grid-cols-3 sm:gap-3 sm:p-4">
+            <div
+              className={`mt-5 grid gap-2 rounded-xl border border-gray-100 bg-gray-50/60 p-3 transition-opacity sm:grid-cols-3 sm:gap-3 sm:p-4 ${metricsLoading ? 'opacity-60' : ''}`}
+            >
               <MiniStat label="Sales" value={<Money value={formatCurrency(metrics.totalSales)} currency={currency} />} />
               <MiniStat label="Expenses" value={<Money value={formatCurrency(metrics.totalExpenses)} currency={currency} />} />
               <MiniStat
