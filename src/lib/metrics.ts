@@ -23,6 +23,7 @@ export interface AnalyticsData {
   topCustomers: { name: string; transactions: number; revenue: number }[];
   topExpenses: { name: string; amount: number }[];
   topSuppliers: { name: string; amount: number }[];
+  /** Only sales recorded with a time; date-only entries are left out. */
   bestSalesTimes: { time: string; sales: number; count: number }[];
   salesByDay: { day: string; sales: number }[];
   /** Covers all time, regardless of the requested date range. */
@@ -77,6 +78,10 @@ export const getDashboardMetrics = (businessId: string, dateRange: DateRange, si
 export const getAnalyticsData = (businessId: string, dateRange: DateRange, signal?: AbortSignal) =>
   callFunction<AnalyticsData>(
     'get-analytics-data',
-    { business_id: businessId, date_range: dateRange },
+    {
+      business_id: businessId,
+      date_range: dateRange,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    },
     signal
   );
