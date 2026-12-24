@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { callFunction } from '../lib/functions';
 import { User } from '@supabase/supabase-js';
 
 export function useAuth() {
@@ -57,6 +58,12 @@ export function useAuth() {
         }
       });
       if (error) throw error;
+      if (data.session) {
+        // Not awaited: a failed welcome email must never block or fail sign-up
+        callFunction('send-welcome-email', {}).catch((err) =>
+          console.error('Welcome email error:', err)
+        );
+      }
       return data.user;
     } catch (err) {
       console.error('Sign up error:', err);
