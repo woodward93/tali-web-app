@@ -240,6 +240,24 @@ export function ShopPaymentSuccess() {
     }
   };
 
+  // Not awaited: a failed email must never make a paid order look unsuccessful.
+  // keepalive lets the request finish if the shopper closes the page.
+  const sendOrderEmails = (orderId: string) => {
+    fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-order-emails`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ order_id: orderId }),
+      keepalive: true,
+    })
+      .then((response) => {
+        if (!response.ok) console.error('Order emails failed:', response.status);
+      })
+      .catch((err) => console.error('Order emails failed:', err));
+  };
+
   const createOrder = async (paymentReference: string, paymentData: any) => {
     if (!shop) {
       throw new Error('Shop not found');
@@ -363,6 +381,7 @@ export function ShopPaymentSuccess() {
 
     console.log('Order created successfully:', data);
     setOrderNumber(orderNum);
+    sendOrderEmails(data.id);
     
     // Clear cart and session data immediately after successful creation
     clearCart();
