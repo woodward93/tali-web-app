@@ -113,7 +113,7 @@ function render(order: OrderDetails, content: Content) {
   const paidBy = PAID_BY[order.channel ?? ""];
   const delivery = order.shippingCost > 0 ? amount(order.shippingCost) : "Free";
   const total = money(order.total, order.currency);
-  const totalSize = total.length > 8 ? 30 : 40; // Long totals must fit small phones
+  const phoneTotalSize = total.length > 8 ? 24 : 34; // Must fit a 320px screen
   const { button, contact } = content;
   const link = "font-weight:500;color:#0056b4;";
 
@@ -148,6 +148,7 @@ function render(order: OrderDetails, content: Content) {
   .phone-only { display:block !important; max-height:none !important; overflow:visible !important; }
   .band { padding:32px 24px !important; }
   .receipt { padding:24px !important; }
+  .total { font-size:${phoneTotalSize}px !important; }
   .details { padding:48px 24px 40px !important; }
   .h2 { font-size:30px !important; line-height:34px !important; }
   .detail-label { display:block !important; width:auto !important; padding:16px 0 2px !important; }
@@ -212,7 +213,7 @@ function render(order: OrderDetails, content: Content) {
                     <tr><td colspan="2" height="20" style="height:20px;font-size:0;line-height:0;">&nbsp;</td></tr>${receiptRow("Items", amount(order.subtotal))}${receiptRow("Delivery", delivery)}
                     <tr>
                       <td align="left" valign="bottom" style="padding:8px 16px 6px 0;font-size:16px;line-height:24px;font-weight:500;">Total</td>
-                      <td align="right" valign="bottom" style="padding:8px 0 0;font-family:${DISPLAY};font-size:${totalSize}px;line-height:48px;font-weight:600;letter-spacing:-0.03em;white-space:nowrap;">${escapeHtml(total)}</td>
+                      <td class="total" align="right" valign="bottom" style="padding:8px 0 0;font-family:${DISPLAY};font-size:40px;line-height:48px;font-weight:600;letter-spacing:-0.03em;white-space:nowrap;">${escapeHtml(total)}</td>
                     </tr>
                   </table>${paidBy ? `
                   <p style="margin:4px 0 0;font-size:14px;line-height:21px;color:#5d626f;">Paid ${paidBy}</p>` : ""}
