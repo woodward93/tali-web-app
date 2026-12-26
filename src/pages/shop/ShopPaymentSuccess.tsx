@@ -7,6 +7,9 @@ import { formatCurrency } from '../../lib/format';
 import { CheckCircle, XCircle, Loader2 } from '../../components/ui/icons';
 import { toast } from 'sonner';
 
+// Remembers the last saved order, so reopening this page still shows it
+const LAST_ORDER_KEY = 'lastOrderReference';
+
 interface PendingOrderData {
   reference: string;
   checkoutData: {
@@ -114,11 +117,10 @@ export function ShopPaymentSuccess() {
     }
   }, [shop]);
 
-  const generateOrderNumber = () => {
-    const timestamp = Date.now().toString();
-    const random = Math.random().toString(36).substring(2, 8).toUpperCase();
-    return `ORD-${timestamp}-${random}`;
-  };
+  // Shoppers can't read orders, so the page can't look up whether this payment
+  // already has one. Deriving the number from the payment means a repeat insert
+  // hits the unique order_number constraint instead.
+  const orderNumberFor = (paymentReference: string) => `ORD-${paymentReference}`;
 
   const getShippingMethodName = async (shippingMethodId: string): Promise<string> => {
     try {
@@ -140,58 +142,17 @@ export function ShopPaymentSuccess() {
     }
   };
 
-  const checkExistingOrder = async (paymentReference: string): Promise<string | null> => {
-    try {
-      console.log('Checking for existing order with reference:', paymentReference);
-      
-      const { data, error } = await supabase
-        .from('shop_orders')
-        .select('order_number')
-        .eq('payment_reference', paymentReference)
-        .eq('shop_id', shop?.id)
-        .maybeSingle();
-
-      if (error && error.code !== 'PGRST116') { // PGRST116 is "not found" error
-        console.error('Error checking existing order:', error);
-        return null;
-      }
-
-      if (data) {
-        console.log('Found existing order:', data.order_number);
-        return data.order_number;
-      }
-
-      return null;
-    } catch (err) {
-      console.error('Error checking existing order:', err);
-      return null;
-    }
-  };
-
   const verifyPayment = async (reference: string) => {
     try {
       console.log('Verifying payment with reference:', reference);
       
-      // First check if an order already exists for this payment reference
-      const existingOrderNumber = await checkExistingOrder(reference);
-      if (existingOrderNumber) {
-        console.log('Order already exists for this payment reference:', existingOrderNumber);
-        setOrderNumber(existingOrderNumber);
+      if (localStorage.getItem(LAST_ORDER_KEY) === reference) {
+        setOrderNumber(orderNumberFor(reference));
         setPaymentStatus('success');
-        setVerifying(false);
-        
-        // Clear cart and session data
-        clearCart();
-        sessionStorage.removeItem('checkoutData');
-        sessionStorage.removeItem('pendingOrderData');
-        
-        // Clear URL parameters to prevent re-processing
         window.history.replaceState({}, document.title, window.location.pathname);
-        
-        toast.success('Order already processed successfully!');
         return;
       }
-      
+
       // Verify payment with Supabase edge function
       const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/paystack-verify`, {
         method: 'POST',
@@ -263,20 +224,6 @@ export function ShopPaymentSuccess() {
       throw new Error('Shop not found');
     }
 
-    // Triple-check that order doesn't already exist (race condition protection)
-    const existingOrderNumber = await checkExistingOrder(paymentReference);
-    if (existingOrderNumber) {
-      console.log('Order already exists during creation, skipping:', existingOrderNumber);
-      setOrderNumber(existingOrderNumber);
-      
-      // Clear cart and session data
-      clearCart();
-      sessionStorage.removeItem('checkoutData');
-      sessionStorage.removeItem('pendingOrderData');
-      
-      return;
-    }
-
     // Get pending order data from session storage
     const pendingOrderDataStr = sessionStorage.getItem('pendingOrderData');
     if (!pendingOrderDataStr) {
@@ -307,7 +254,7 @@ export function ShopPaymentSuccess() {
       throw new Error('Payment reference mismatch');
     }
 
-    const orderNum = generateOrderNumber();
+    const orderNum = orderNumberFor(paymentReference);
 
     // Get shipping method name
     const shippingMethodName = await getShippingMethodName(pendingOrderData.selectedShipping);
@@ -324,7 +271,10 @@ export function ShopPaymentSuccess() {
       items_count: pendingOrderData.cartItems.length
     });
 
+    // Generated here because the inserted row can't be read back
+    const orderId = crypto.randomUUID();
     const orderData = {
+      id: orderId,
       shop_id: shop.id,
       order_number: orderNum,
       customer_name: pendingOrderData.checkoutData.fullName,
@@ -351,37 +301,18 @@ export function ShopPaymentSuccess() {
 
     console.log('Inserting order into database...');
 
-    const { data, error } = await supabase
-      .from('shop_orders')
-      .insert(orderData)
-      .select()
-      .single();
+    const { error } = await supabase.from('shop_orders').insert(orderData);
 
-    if (error) {
+    // 23505 is a unique violation: this payment's order was already saved
+    if (error && error.code !== '23505') {
       console.error('Database error creating order:', error);
-      
-      // Check if this is a duplicate key error (order already exists)
-      if (error.code === '23505') { // PostgreSQL unique violation error code
-        console.log('Duplicate order detected, checking existing order...');
-        const existingOrderNumber = await checkExistingOrder(paymentReference);
-        if (existingOrderNumber) {
-          setOrderNumber(existingOrderNumber);
-          
-          // Clear cart and session data
-          clearCart();
-          sessionStorage.removeItem('checkoutData');
-          sessionStorage.removeItem('pendingOrderData');
-          
-          return;
-        }
-      }
-      
       throw new Error(`Failed to create order: ${error.message}`);
     }
 
-    console.log('Order created successfully:', data);
+    console.log(error ? 'Order already exists for this payment' : 'Order created successfully');
     setOrderNumber(orderNum);
-    sendOrderEmails(data.id);
+    localStorage.setItem(LAST_ORDER_KEY, paymentReference);
+    if (!error) sendOrderEmails(orderId);
     
     // Clear cart and session data immediately after successful creation
     clearCart();
