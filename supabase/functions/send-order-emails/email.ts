@@ -1,5 +1,5 @@
 const APP_URL = "https://app.tali.ng";
-const SUPPORT_EMAIL = "hello@tali.ng";
+export const SUPPORT_EMAIL = "hello@tali.ng";
 const SUPPORT_PHONE = "+234 804 325 8172";
 
 const SANS = "Inter,Helvetica,Arial,sans-serif";
@@ -30,8 +30,6 @@ export interface OrderDetails {
   deliverTo: string;
   shopName: string;
   sellerFirstName?: string | null;
-  sellerEmail?: string | null;
-  sellerPhone?: string | null;
 }
 
 interface Detail {
@@ -46,14 +44,12 @@ interface Content {
   eyebrow: string;
   heading: string;
   intro: string;
-  button?: { label: string; url: string; phoneOnly?: boolean };
   receiptTitle: string;
   receiptMeta: string[];
   detailsTitle: string;
   details: Detail[];
   helpTitle: string;
   helpLead: string;
-  contact: { email: string; phone?: string | null };
   footer: string;
   promo?: boolean;
 }
@@ -114,7 +110,6 @@ function render(order: OrderDetails, content: Content) {
   const delivery = order.shippingCost > 0 ? amount(order.shippingCost) : "Free";
   const total = money(order.total, order.currency);
   const phoneTotalSize = total.length > 8 ? 24 : 34; // Must fit a 320px screen
-  const { button, contact } = content;
   const link = "font-weight:500;color:#0056b4;";
 
   const receiptRow = (label: string, value: string) => `
@@ -143,9 +138,6 @@ function render(order: OrderDetails, content: Content) {
   .eyebrow { margin-top:40px !important; }
   .h1 { font-size:36px !important; line-height:39px !important; }
   .intro { margin-top:20px !important; }
-  .button { width:100% !important; margin-top:28px !important; }
-  .button a { display:block !important; padding:15px 12px !important; text-align:center !important; }
-  .phone-only { display:block !important; max-height:none !important; overflow:visible !important; }
   .band { padding:32px 24px !important; }
   .receipt { padding:24px !important; }
   .total { font-size:${phoneTotalSize}px !important; }
@@ -172,14 +164,7 @@ function render(order: OrderDetails, content: Content) {
             <img class="logo" src="${APP_URL}/email/logo.png" width="120" alt="Tali" style="display:block;width:120px;height:auto;border:0;">
             <p class="eyebrow" style="margin:48px 0 0;font-family:${MONO};font-size:11px;line-height:17px;font-weight:500;letter-spacing:0.14em;text-transform:uppercase;color:#5d626f;">${escapeHtml(content.eyebrow)}</p>
             <h1 class="h1" style="margin:12px 0 0;font-family:${DISPLAY};font-size:48px;line-height:52px;font-weight:600;letter-spacing:-0.022em;text-wrap:balance;color:#0a0f1c;">${escapeHtml(content.heading)}</h1>
-            <p class="intro" style="margin:24px 0 0;max-width:500px;font-size:17px;line-height:28px;color:#5d626f;">${escapeHtml(content.intro)}</p>${button ? `
-            ${button.phoneOnly ? `<!--[if !mso]><!--><div class="phone-only" style="display:none;max-height:0;overflow:hidden;">` : ""}<table class="button" role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:32px;border-collapse:separate;">
-              <tr>
-                <td bgcolor="#0056b4" style="background:#0056b4;border-radius:999px;">
-                  <a href="${escapeHtml(button.url)}" style="display:inline-block;padding:13px 28px;font-family:${SANS};font-size:15px;line-height:22px;font-weight:500;color:#ffffff;text-decoration:none;border-radius:999px;">${escapeHtml(button.label)}</a>
-                </td>
-              </tr>
-            </table>${button.phoneOnly ? "</div><!--<![endif]-->" : ""}` : ""}
+            <p class="intro" style="margin:24px 0 0;max-width:500px;font-size:17px;line-height:28px;color:#5d626f;">${escapeHtml(content.intro)}</p>
           </td>
         </tr>
         <tr>
@@ -239,7 +224,7 @@ function render(order: OrderDetails, content: Content) {
               <tr>
                 <td class="help-box" align="left" bgcolor="#f1f0eb" style="padding:32px;background:#f1f0eb;border-radius:16px;font-family:${SANS};font-size:16px;line-height:24px;color:#0a0f1c;word-break:break-word;">
                   <h2 class="help-title" style="margin:0;font-family:${DISPLAY};font-size:30px;line-height:34px;font-weight:600;letter-spacing:-0.022em;">${escapeHtml(content.helpTitle)}</h2>
-                  <p style="margin:12px 0 0;">${escapeHtml(content.helpLead)} write to <a href="mailto:${escapeHtml(contact.email)}" style="${link}">${escapeHtml(contact.email)}</a>${contact.phone ? ` or call <a href="${telLink(contact.phone)}" style="${link}white-space:nowrap;">${escapeHtml(contact.phone)}</a>` : ""}.</p>
+                  <p style="margin:12px 0 0;">${escapeHtml(content.helpLead)} write to <a href="mailto:${SUPPORT_EMAIL}" style="${link}">${SUPPORT_EMAIL}</a> or call <a href="${telLink(SUPPORT_PHONE)}" style="${link}white-space:nowrap;">${SUPPORT_PHONE}</a>.</p>
                 </td>
               </tr>
             </table>
@@ -266,7 +251,6 @@ function render(order: OrderDetails, content: Content) {
   const text = [
     content.heading,
     content.intro,
-    ...(button && !button.phoneOnly ? [`${button.label}: ${button.url}`] : []),
     [content.receiptTitle, ...content.receiptMeta].join("\n"),
     [
       ...order.items.map((item) =>
@@ -277,7 +261,7 @@ function render(order: OrderDetails, content: Content) {
       `Total: ${total}${paidBy ? ` (paid ${paidBy})` : ""}`,
     ].join("\n"),
     [content.detailsTitle.toUpperCase(), ...content.details.map((d) => `${d.label}: ${d.value}`)].join("\n"),
-    `${content.helpTitle}\n${content.helpLead} write to ${contact.email}${contact.phone ? ` or call ${contact.phone}` : ""}.`,
+    `${content.helpTitle}\n${content.helpLead} write to ${SUPPORT_EMAIL} or call ${SUPPORT_PHONE}.`,
     content.footer,
   ].join("\n\n");
 
@@ -297,7 +281,6 @@ export function buildSellerEmail(order: OrderDetails) {
     eyebrow: "New online order",
     heading: `You have a new order from ${firstName(customer)}.`,
     intro: `${seller ? `Hi ${seller}, ` : ""}${customer} has paid ${total}${paidBy ? ` ${paidBy}` : ""}. Pack the items below, then ${phone ? "call" : "reply to this email"} to agree a delivery time.`,
-    button: { label: "View this order", url: `${APP_URL}/online-shop` },
     receiptTitle: "Order summary",
     receiptMeta: [`Order ${order.orderNumber}`, formatDate(order.createdAt)],
     detailsTitle: "Customer and delivery",
@@ -308,16 +291,12 @@ export function buildSellerEmail(order: OrderDetails) {
     ].filter((detail) => detail.value),
     helpTitle: "Need a hand?",
     helpLead: "If something about this order looks wrong,",
-    contact: { email: SUPPORT_EMAIL, phone: SUPPORT_PHONE },
     footer: "You’re getting this email because someone ordered from your Tali online shop.",
   });
 }
 
 export function buildBuyerEmail(order: OrderDetails) {
   const shop = oneLine(order.shopName);
-  const contact = order.sellerEmail
-    ? { email: order.sellerEmail, phone: oneLine(order.sellerPhone) }
-    : { email: SUPPORT_EMAIL, phone: SUPPORT_PHONE };
 
   return render(order, {
     subject: `Your order from ${shop}`,
@@ -325,11 +304,6 @@ export function buildBuyerEmail(order: OrderDetails) {
     eyebrow: "Order received",
     heading: `Thank you, ${firstName(order.customerName)}. Your order is in.`,
     intro: `${shop} has your order and your payment of ${money(order.total, order.currency)}. The shop will reach out to you about delivery.`,
-    button: {
-      label: "Contact the shop",
-      url: `mailto:${contact.email}?subject=${encodeURIComponent(`Order ${order.orderNumber}`)}`,
-      phoneOnly: true,
-    },
     receiptTitle: shop,
     receiptMeta: [`Order ${order.orderNumber}`, formatDate(order.createdAt)],
     detailsTitle: "Your delivery details",
@@ -340,7 +314,6 @@ export function buildBuyerEmail(order: OrderDetails) {
     ].filter((detail) => detail.value),
     helpTitle: "Questions about your order?",
     helpLead: `${shop} packs and delivers it. To change something or ask about delivery,`,
-    contact,
     footer: `You’re getting this email because you ordered from ${shop}, a shop on Tali.`,
     promo: true,
   });

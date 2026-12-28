@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { buildBuyerEmail, buildSellerEmail, type OrderDetails } from "./email.ts";
+import { buildBuyerEmail, buildSellerEmail, type OrderDetails, SUPPORT_EMAIL } from "./email.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -109,7 +109,7 @@ Deno.serve(async (req: Request) => {
     const sellerId = order.shop.business.user_id;
     const [{ data: seller, error: sellerError }, { data: profile }] = await Promise.all([
       admin.auth.admin.getUserById(sellerId),
-      admin.from("user_profiles").select("first_name, phone").eq("user_id", sellerId).maybeSingle(),
+      admin.from("user_profiles").select("first_name").eq("user_id", sellerId).maybeSingle(),
     ]);
     if (sellerError) console.error("Could not load seller", sellerId, sellerError);
 
@@ -138,8 +138,6 @@ Deno.serve(async (req: Request) => {
         .join(", "),
       shopName: order.shop.name,
       sellerFirstName: profile?.first_name,
-      sellerEmail,
-      sellerPhone: profile?.phone,
     };
 
     // Quotes, angle brackets and line breaks would break the From header
@@ -157,7 +155,8 @@ Deno.serve(async (req: Request) => {
       sendEmail(resendApiKey, `order-buyer/${order.payment_reference}`, {
         from: `"${senderName ? `${senderName} via Tali` : "Tali"}" <no-reply@tali.ng>`,
         to: [customerEmail],
-        reply_to: sellerEmail ?? "hello@tali.ng",
+        // Buyers go through Tali, never straight to the seller
+        reply_to: SUPPORT_EMAIL,
         ...buildBuyerEmail(details),
       }),
     ]);
