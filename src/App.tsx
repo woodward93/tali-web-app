@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Dashboard } from './pages/Dashboard';
 import { Transactions } from './pages/Transactions';
@@ -40,6 +40,12 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+// Start afresh for each shop, so nothing (such as the cart) carries over
+function Storefront() {
+  const { domain } = useParams();
+  return <ShopLayout key={domain} />;
+}
+
 function App() {
   return (
     <BrowserRouter>
@@ -50,7 +56,7 @@ function App() {
         <Route path="/auth/reset-password" element={<ResetPassword />} />
 
         {/* Public shop routes */}
-        <Route path="/shop/:domain" element={<ShopLayout />}>
+        <Route path="/shop/:domain" element={<Storefront />}>
           <Route index element={<ShopHome />} />
           <Route path="products" element={<ShopProducts />} />
           <Route path="products/:productId" element={<ShopProduct />} />
