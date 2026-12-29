@@ -1,4 +1,5 @@
 import { useState, useEffect, createContext, useContext } from 'react';
+import { useParams } from 'react-router-dom';
 
 interface CartItem {
   id: string;
@@ -23,28 +24,36 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 const CART_EVENT = 'shop-cart-updated';
 
+// Every shop used to share this one cart. It doesn't say which shop its items
+// came from, so it can't be split up.
+localStorage.removeItem('shop-cart');
+
 export function useCart() {
   const context = useContext(CartContext);
+  // One cart per shop. App.tsx remounts the storefront when the shop changes, so
+  // this stays the same for as long as a component is on the page.
+  const { domain } = useParams<{ domain: string }>();
+  const cartKey = `shop-cart:${domain}`;
   if (!context) {
     // Fallback implementation for when not using CartProvider
     const [cartItems, setCartItems] = useState<CartItem[]>(() => {
-      const saved = localStorage.getItem('shop-cart');
+      const saved = localStorage.getItem(cartKey);
       return saved ? JSON.parse(saved) : [];
     });
 
     useEffect(() => {
       const serialized = JSON.stringify(cartItems);
-      if (localStorage.getItem('shop-cart') !== serialized) {
-        localStorage.setItem('shop-cart', serialized);
+      if (localStorage.getItem(cartKey) !== serialized) {
+        localStorage.setItem(cartKey, serialized);
         // Let other components using this hook (e.g. the header cart badge) update
         window.dispatchEvent(new Event(CART_EVENT));
       }
-    }, [cartItems]);
+    }, [cartItems, cartKey]);
 
     // Stay in sync with changes made by other components or browser tabs
     useEffect(() => {
       const sync = () => {
-        const saved = localStorage.getItem('shop-cart') || '[]';
+        const saved = localStorage.getItem(cartKey) || '[]';
         setCartItems(prev => (JSON.stringify(prev) === saved ? prev : JSON.parse(saved)));
       };
       window.addEventListener(CART_EVENT, sync);
@@ -53,7 +62,7 @@ export function useCart() {
         window.removeEventListener(CART_EVENT, sync);
         window.removeEventListener('storage', sync);
       };
-    }, []);
+    }, [cartKey]);
 
     const addToCart = (product: any, quantity: number) => {
       setCartItems(prev => {
