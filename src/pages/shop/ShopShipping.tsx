@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useShop } from '../../hooks/useShop';
 import { useCart } from '../../hooks/useCart';
 import { supabase } from '../../lib/supabase';
+import { callPublicFunction, FunctionError } from '../../lib/functions';
 import { ArrowLeft, Check, Loader2, Lock, Pencil, ShieldCheck, ShoppingCart, Truck } from '../../components/ui/icons';
 import { buttonClass } from '../../components/ui';
 import {
@@ -34,7 +35,7 @@ interface CheckoutFormData {
 
 export function ShopShipping() {
   const { shop } = useShop();
-  const { cartItems, getCartTotal, clearCart } = useCart();
+  const { cartItems, getCartTotal, updatePrices } = useCart();
   const navigate = useNavigate();
   const shopPath = useShopPath();
   const { domain } = useParams<{ domain: string }>();
@@ -81,67 +82,13 @@ export function ShopShipping() {
     }
   };
 
-  const generateOrderNumber = () => {
-    const timestamp = Date.now().toString();
-    const random = Math.random().toString(36).substring(2, 8).toUpperCase();
-    return `ORD-${timestamp}-${random}`;
-  };
-
-  const createOrder = async (paymentReference: string, paymentData: any) => {
-    if (!shop || !checkoutData) return null;
-
-    const subtotal = getCartTotal();
-    const selectedMethod = shippingMethods.find(m => m.id === selectedShipping);
-    const shippingCost = selectedMethod?.cost || 0;
-    const total = subtotal + shippingCost;
-
-    const orderData = {
-      shop_id: shop.id,
-      order_number: generateOrderNumber(),
-      customer_name: checkoutData.fullName,
-      customer_email: checkoutData.email,
-      total: total,
-      status: paymentData.status === 'success' ? 'completed' : 'pending',
-      payment_reference: paymentReference,
-      shipping_method: selectedMethod?.name || 'Unknown',
-      shipping_cost: shippingCost,
-      items: cartItems.map(item => ({
-        product_id: item.id,
-        name: item.name,
-        quantity: item.quantity,
-        price: item.price,
-        total: item.price * item.quantity
-      })),
-      shipping_address: {
-        name: checkoutData.fullName,
-        phone: checkoutData.phoneNumber,
-        state: checkoutData.state,
-        address: checkoutData.address
-      }
-    };
-
-    try {
-      const { data, error } = await supabase
-        .from('shop_orders')
-        .insert(orderData)
-        .select()
-        .single();
-
-      if (error) throw error;
-      return data;
-    } catch (err) {
-      console.error('Error creating order:', err);
-      throw err;
-    }
-  };
-
   const initializePaystackPayment = async () => {
     if (!selectedShipping) {
       toast.error('Please select a shipping method');
       return;
     }
 
-    if (!checkoutData) {
+    if (!shop || !checkoutData) {
       toast.error('Checkout data not found');
       return;
     }
@@ -154,57 +101,39 @@ export function ShopShipping() {
     setProcessingPayment(true);
 
     try {
-      console.log('Initializing payment with data:', {
-        email: checkoutData.email,
-        amount: total,
-        currency: 'NGN',
-        callback_url: `${window.location.origin}/shop/${domain}/payment-success`
-      });
-
-      // Initialize payment with Supabase edge function
-      const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/paystack-init`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      // The server works out the price. It refuses if that isn't the total shown here.
+      const { authorization_url } = await callPublicFunction<{ authorization_url: string }>('start-checkout', {
+        shop_id: shop.id,
+        items: cartItems.map(item => ({ product_id: item.id, quantity: item.quantity })),
+        shipping_method_id: selectedShipping,
+        customer: {
+          name: checkoutData.fullName,
           email: checkoutData.email,
-          amount: total,
-          currency: 'NGN', // You can make this dynamic based on shop currency
-          callback_url: `${window.location.origin}/shop/${domain}/payment-success`
-        })
+          phone: checkoutData.phoneNumber,
+          state: checkoutData.state,
+          address: checkoutData.address,
+        },
+        expected_total: total,
+        callback_url: `${window.location.origin}/shop/${domain}/payment-success`,
       });
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        console.error('Payment initialization failed:', errorData);
-        throw new Error(errorData.error || 'Failed to initialize payment');
-      }
-
-      const { authorizationUrl, reference } = await response.json();
-      console.log('Payment initialized successfully:', { authorizationUrl, reference });
-
-      // Store order data for completion after payment
-      const pendingOrderData = {
-        reference,
-        checkoutData,
-        selectedShipping,
-        cartItems,
-        total,
-        shippingCost
-      };
-      
-      console.log('Storing pending order data:', pendingOrderData);
-      sessionStorage.setItem('pendingOrderData', JSON.stringify(pendingOrderData));
-
-      // Redirect to Paystack payment page
-      console.log('Redirecting to Paystack:', authorizationUrl);
-      window.location.href = authorizationUrl;
+      window.location.href = authorization_url;
 
     } catch (err) {
       console.error('Error initializing payment:', err);
-      toast.error(err instanceof Error ? err.message : 'Failed to initialize payment');
+      let message = err instanceof Error ? err.message : 'Failed to initialize payment';
+      if (err instanceof FunctionError) {
+        const { prices, unavailable } = err.details as { prices?: Record<string, number>; unavailable?: string[] };
+        if (prices) {
+          updatePrices(prices);
+          await loadShippingMethods();
+        }
+        if (unavailable) {
+          const names = cartItems.filter(item => unavailable.includes(item.id)).map(item => item.name);
+          message = `No longer available from this shop: ${names.join(', ')}. Remove from your cart to continue.`;
+        }
+      }
+      toast.error(message);
       setProcessingPayment(false);
     }
   };

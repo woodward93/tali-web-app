@@ -14,6 +14,7 @@ interface CartContextType {
   addToCart: (product: any, quantity: number) => void;
   removeFromCart: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
+  updatePrices: (prices: Record<string, number>) => void;
   clearCart: () => void;
   getCartItemCount: () => number;
   getCartTotal: () => number;
@@ -94,6 +95,12 @@ export function useCart() {
       );
     };
 
+    const updatePrices = (prices: Record<string, number>) => {
+      setCartItems(prev =>
+        prev.map(item => ({ ...item, price: prices[item.id] ?? item.price }))
+      );
+    };
+
     const clearCart = () => {
       setCartItems([]);
     };
@@ -111,6 +118,7 @@ export function useCart() {
       addToCart,
       removeFromCart,
       updateQuantity,
+      updatePrices,
       clearCart,
       getCartItemCount,
       getCartTotal
