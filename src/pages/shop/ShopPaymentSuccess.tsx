@@ -3,27 +3,9 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useShop } from '../../hooks/useShop';
 import { useCart } from '../../hooks/useCart';
 import { supabase } from '../../lib/supabase';
-import { formatCurrency } from '../../lib/format';
+import { callPublicFunction } from '../../lib/functions';
 import { CheckCircle, XCircle, Loader2 } from '../../components/ui/icons';
 import { toast } from 'sonner';
-
-// Remembers the last saved order, so reopening this page still shows it
-const LAST_ORDER_KEY = 'lastOrderReference';
-
-interface PendingOrderData {
-  reference: string;
-  checkoutData: {
-    email: string;
-    fullName: string;
-    phoneNumber: string;
-    state: string;
-    address: string;
-  };
-  selectedShipping: string;
-  cartItems: any[];
-  total: number;
-  shippingCost: number;
-}
 
 interface ShopData {
   id: string;
@@ -47,7 +29,6 @@ export function ShopPaymentSuccess() {
   
   // Use refs to prevent multiple operations
   const verificationAttempted = useRef(false);
-  const orderCreated = useRef(false);
   const processedReference = useRef<string>('');
 
   // Load shop data directly if the hook fails
@@ -108,7 +89,7 @@ export function ShopPaymentSuccess() {
         
         verificationAttempted.current = true;
         processedReference.current = reference;
-        verifyPayment(reference);
+        confirmOrder(reference);
       } else {
         setError('No payment reference found');
         setVerifying(false);
@@ -117,85 +98,28 @@ export function ShopPaymentSuccess() {
     }
   }, [shop]);
 
-  // Shoppers can't read orders, so the page can't look up whether this payment
-  // already has one. Deriving the number from the payment means a repeat insert
-  // hits the unique order_number constraint instead.
-  const orderNumberFor = (paymentReference: string) => `ORD-${paymentReference}`;
-
-  const getShippingMethodName = async (shippingMethodId: string): Promise<string> => {
+  const confirmOrder = async (reference: string) => {
     try {
-      const { data, error } = await supabase
-        .from('shop_shipping_methods')
-        .select('name')
-        .eq('id', shippingMethodId)
-        .single();
+      // Checks the payment with Paystack and saves the order. Repeating it is safe.
+      const order = await callPublicFunction<{ order_id: string; order_number: string }>(
+        'complete-checkout',
+        { reference }
+      );
+      sendOrderEmails(order.order_id);
 
-      if (error) {
-        console.error('Error fetching shipping method:', error);
-        return 'Standard Shipping';
-      }
+      setOrderNumber(order.order_number);
+      setPaymentStatus('success');
+      clearCart();
+      sessionStorage.removeItem('checkoutData');
 
-      return data?.name || 'Standard Shipping';
+      // Clear URL parameters to prevent re-processing
+      window.history.replaceState({}, document.title, window.location.pathname);
+      toast.success('Order placed successfully!');
     } catch (err) {
-      console.error('Error fetching shipping method:', err);
-      return 'Standard Shipping';
-    }
-  };
-
-  const verifyPayment = async (reference: string) => {
-    try {
-      console.log('Verifying payment with reference:', reference);
-      
-      if (localStorage.getItem(LAST_ORDER_KEY) === reference) {
-        setOrderNumber(orderNumberFor(reference));
-        setPaymentStatus('success');
-        window.history.replaceState({}, document.title, window.location.pathname);
-        return;
-      }
-
-      // Verify payment with Supabase edge function
-      const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/paystack-verify`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ reference })
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
-        console.error('Payment verification failed:', errorData);
-        throw new Error(errorData.error || 'Failed to verify payment');
-      }
-
-      const verificationData = await response.json();
-      console.log('Payment verification response:', verificationData);
-      
-      if (verificationData.status && verificationData.data.status === 'success') {
-        // Payment successful, create order (only if not already created)
-        if (!orderCreated.current) {
-          console.log('Payment verified successfully, creating order...');
-          orderCreated.current = true;
-          await createOrder(reference, verificationData.data);
-          setPaymentStatus('success');
-          
-          // Clear URL parameters to prevent re-processing
-          window.history.replaceState({}, document.title, window.location.pathname);
-          
-          toast.success('Order placed successfully!');
-        }
-      } else {
-        console.error('Payment verification failed:', verificationData);
-        setPaymentStatus('failed');
-        setError(verificationData.message || 'Payment verification failed');
-        toast.error('Payment verification failed');
-      }
-    } catch (err) {
-      console.error('Error verifying payment:', err);
+      console.error('Error confirming order:', err);
       setPaymentStatus('failed');
       setError(err instanceof Error ? err.message : 'Payment verification failed');
-      toast.error('Payment verification failed');
+      toast.error('Order not confirmed');
     } finally {
       setVerifying(false);
     }
@@ -204,122 +128,8 @@ export function ShopPaymentSuccess() {
   // Not awaited: a failed email must never make a paid order look unsuccessful.
   // keepalive lets the request finish if the shopper closes the page.
   const sendOrderEmails = (orderId: string) => {
-    fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-order-emails`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ order_id: orderId }),
-      keepalive: true,
-    })
-      .then((response) => {
-        if (!response.ok) console.error('Order emails failed:', response.status);
-      })
+    callPublicFunction('send-order-emails', { order_id: orderId }, { keepalive: true })
       .catch((err) => console.error('Order emails failed:', err));
-  };
-
-  const createOrder = async (paymentReference: string, paymentData: any) => {
-    if (!shop) {
-      throw new Error('Shop not found');
-    }
-
-    // Get pending order data from session storage
-    const pendingOrderDataStr = sessionStorage.getItem('pendingOrderData');
-    if (!pendingOrderDataStr) {
-      throw new Error('Order data not found in session storage');
-    }
-
-    console.log('Pending order data found:', pendingOrderDataStr);
-
-    let pendingOrderData: PendingOrderData;
-    try {
-      pendingOrderData = JSON.parse(pendingOrderDataStr);
-    } catch (parseError) {
-      console.error('Error parsing pending order data:', parseError);
-      throw new Error('Invalid order data format');
-    }
-
-    // Validate required data
-    if (!pendingOrderData.checkoutData || !pendingOrderData.cartItems || pendingOrderData.cartItems.length === 0) {
-      throw new Error('Incomplete order data');
-    }
-
-    // Validate that this is the correct payment reference
-    if (pendingOrderData.reference !== paymentReference) {
-      console.error('Payment reference mismatch:', {
-        pending: pendingOrderData.reference,
-        current: paymentReference
-      });
-      throw new Error('Payment reference mismatch');
-    }
-
-    const orderNum = orderNumberFor(paymentReference);
-
-    // Get shipping method name
-    const shippingMethodName = await getShippingMethodName(pendingOrderData.selectedShipping);
-
-    console.log('Creating order with data:', {
-      shop_id: shop.id,
-      order_number: orderNum,
-      customer_name: pendingOrderData.checkoutData.fullName,
-      customer_email: pendingOrderData.checkoutData.email,
-      total: pendingOrderData.total,
-      payment_reference: paymentReference,
-      shipping_method: shippingMethodName,
-      shipping_cost: pendingOrderData.shippingCost,
-      items_count: pendingOrderData.cartItems.length
-    });
-
-    // Generated here because the inserted row can't be read back
-    const orderId = crypto.randomUUID();
-    const orderData = {
-      id: orderId,
-      shop_id: shop.id,
-      order_number: orderNum,
-      customer_name: pendingOrderData.checkoutData.fullName,
-      customer_email: pendingOrderData.checkoutData.email,
-      total: pendingOrderData.total,
-      status: 'completed',
-      payment_reference: paymentReference,
-      shipping_method: shippingMethodName,
-      shipping_cost: pendingOrderData.shippingCost,
-      items: pendingOrderData.cartItems.map(item => ({
-        product_id: item.id,
-        name: item.name,
-        quantity: item.quantity,
-        price: item.price,
-        total: item.price * item.quantity
-      })),
-      shipping_address: {
-        name: pendingOrderData.checkoutData.fullName,
-        phone: pendingOrderData.checkoutData.phoneNumber,
-        state: pendingOrderData.checkoutData.state,
-        address: pendingOrderData.checkoutData.address
-      }
-    };
-
-    console.log('Inserting order into database...');
-
-    const { error } = await supabase.from('shop_orders').insert(orderData);
-
-    // 23505 is a unique violation: this payment's order was already saved
-    if (error && error.code !== '23505') {
-      console.error('Database error creating order:', error);
-      throw new Error(`Failed to create order: ${error.message}`);
-    }
-
-    console.log(error ? 'Order already exists for this payment' : 'Order created successfully');
-    setOrderNumber(orderNum);
-    localStorage.setItem(LAST_ORDER_KEY, paymentReference);
-    if (!error) sendOrderEmails(orderId);
-    
-    // Clear cart and session data immediately after successful creation
-    clearCart();
-    sessionStorage.removeItem('checkoutData');
-    sessionStorage.removeItem('pendingOrderData');
-    
-    console.log('Cart and session data cleared');
   };
 
   const StatusCard = ({
@@ -397,7 +207,7 @@ export function ShopPaymentSuccess() {
   }
 
   return (
-    <StatusCard tone="danger" icon={XCircle} title="Payment failed">
+    <StatusCard tone="danger" icon={XCircle} title="We couldn&apos;t confirm your order">
       <p className="mt-2 text-gray-500">{error || 'There was an issue processing your payment. Please try again.'}</p>
       <p className="mt-6 w-full rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">
         If you believe this is an error, please contact the shop before paying again.
