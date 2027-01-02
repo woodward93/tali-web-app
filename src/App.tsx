@@ -13,6 +13,7 @@ import { Settings } from './pages/Settings';
 import { Auth } from './pages/Auth';
 import { ForgotPassword } from './pages/ForgotPassword';
 import { ResetPassword } from './pages/ResetPassword';
+import { Unsubscribe } from './pages/Unsubscribe';
 import { ShopLayout } from './pages/shop/ShopLayout';
 import { ShopHome } from './pages/shop/ShopHome';
 import { ShopProducts } from './pages/shop/ShopProducts';
@@ -54,6 +55,9 @@ function App() {
         <Route path="/auth" element={<Auth />} />
         <Route path="/auth/forgot-password" element={<ForgotPassword />} />
         <Route path="/auth/reset-password" element={<ResetPassword />} />
+
+        {/* Opened from emails, signed in or not */}
+        <Route path="/unsubscribe" element={<Unsubscribe />} />
 
         {/* Public shop routes */}
         <Route path="/shop/:domain" element={<Storefront />}>
